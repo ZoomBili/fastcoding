@@ -1,8 +1,46 @@
-# OpenCovibe Web Server
+# FastCoding（OpenCovibe 二次开发版）
 
-OpenCovibe Web Server 是基于[OpenCovibe](https://github.com/AnyiWang/OpenCovibe "OpenCovibe")项目衍生而来, 固取名为OpenCovibe-web，目标是服务器端（linux、飞牛及其它nas）的纯web coding。项目只运行一个原生 Linux Web 服务，不包含桌面客户端、Tauri、WebView、Docker，也不会安装或更新任何 Agent CLI。
+FastCoding 是基于 [AnyiWang/OpenCovibe](https://github.com/AnyiWang/OpenCovibe "OpenCovibe") 的二次开发项目，吸收了二次开发项目 [ZoomBili/OpenCovibe-web](https://github.com/ZoomBili/OpenCovibe-web "OpenCovibe-web") 在 Web 服务端、移动端适配、浏览器通知、通知推送、定时任务、供应商模型自动获取等方面的优点与改造，并继续增强。目标是服务器端（Linux、飞牛及其它 NAS）的纯 Web coding：只运行一个原生 Linux Web 服务，不包含桌面客户端、Tauri、WebView、Docker，也不会安装或更新任何 Agent CLI。
+
+本项目 github 开源地址：[ZoomBili/fastcoding](https://github.com/ZoomBili/fastcoding "fastcoding")
 
 [English](README.md)
+
+## 261221更新：FastCoding v0.4.0（二次开发增强）
+
+在 OpenCovibe / OpenCovibe-web 既有能力（纯 Web 服务端、移动端适配、浏览器桌面通知、企微/自定义 HTTP 推送、定时 Skill 自动化、供应商模型自动获取与思考深度等）之上，本次二次开发新增：
+
+### 1. 对话结束提示音（补全原计划清单）
+「设置 → 通知」新增**提示音**卡片，与桌面通知互补，不依赖 HTTPS / 通知权限，手机和内网 HTTP 均可使用：
+- 内置 4 种由 Web Audio 实时合成的音色：清脆上行、柔和铃音、双响脉冲、三连提醒，无需任何音频文件。
+- 支持试听、音量滑块，以及"仅在页面处于后台时响铃"；复用通知总开关与「完成 / 失败 / 等待审批」事件开关，同一会话同类事件 10 秒内去重。
+- 首次点击/按键后自动解锁浏览器音频权限；iPhone 静音开关会静音网页声音。配置仅保存在当前浏览器（`localStorage`）。
+
+### 2. PWA 安装与离线外壳
+- 新增 `manifest.webmanifest`、4 个尺寸图标（脚本 `scripts/generate-pwa-icons.mjs` 程序化生成：192 / 512 / maskable / apple-touch）和 Service Worker（`sw.js`）。
+- **可安装**：Android / 桌面 Chrome、Edge 在「设置 → 通用 → 安装为应用」提供原生安装按钮；iOS Safari 显示"分享 → 添加到主屏幕"引导；安装后以独立窗口运行。
+- **离线外壳**：导航请求网络优先并缓存最新 SPA 外壳，`/_app/` 哈希资源与图标使用 stale-while-revalidate；离线时仍能打开外壳并提示重试，不缓存认证、API 或 WebSocket 请求。
+- 服务端将 `/manifest.webmanifest`、`/sw.js`、`/icons/*` 与 `/favicon.ico` 作为公开资源提供（带 `Service-Worker-Allowed: /` 与 no-cache），登录页同样可安装。
+
+### 3. 推送渠道快速模板
+「设置 → 通知 → 自定义 HTTP」新增一键模板，自动填入请求方式、URL 与正文模板，并高亮当前匹配的模板、给出配置提示：
+- **Bark（iOS）**、**ntfy**、**飞书 / Lark**、**钉钉**、**Slack**、**Discord**、**PushPlus（微信）**。
+- 后端通知发送器同步增强：**请求头也支持 `{title}` 等占位符**（此前只有 URL 与正文支持），URL / 请求头 / 正文均可模板化；JSON 正文发送前仍会本地校验。
+
+### 4. 登录与会话安全加固
+- **登录限流**：同一客户端 5 分钟内连续失败 5 次即锁定 5 分钟并返回 `429 + Retry-After`，成功后清零；直连客户端无法通过伪造 `X-Forwarded-For` 绕过，同机反向代理（loopback）则按真实客户端 IP 分别计数。
+- **记住此设备 30 天**：登录页新增勾选框，勾选后会话 Cookie 持久化 30 天，未勾选为 24 小时浏览器会话；`/login?token=xxx` 链接默认记住（可加 `&remember=0` 关闭）。
+- **退出登录**：设置 → 通用新增「浏览器会话 → 退出登录」，服务端立即吊销当前会话并清除 Cookie（`POST /auth/logout`），不影响其他设备。
+- 令牌使用常量时间比较；HTTPS 反向代理（`X-Forwarded-Proto: https`）下自动为 Cookie 追加 `Secure`；自动清理过期会话并限制会话表上限；全局响应增加 `X-Content-Type-Options`、`X-Frame-Options`、`Referrer-Policy`、`Permissions-Policy` 安全头。
+
+### 5. 断线重连状态提示
+- WebSocket 断开重连期间，页面顶部显示「连接已断开，正在重连…」胶囊提示，附带「立即重试」按钮（跳过退避立即重连）；浏览器 `online` 事件恢复时自动重连。
+- 重连失败次数与退避延迟由传输层统一维护，重连成功后自动重新订阅会话并回放遗漏事件。
+
+### 兼容性说明
+- 沿用 `OPENCOVIBE_*` 环境变量、`~/.opencovibe` 数据目录、`opencovibe` systemd 服务名和 `opencovibe-server` 二进制名，现有部署与数据可直接升级。
+- 前端 1493 项测试、Rust 724 项测试全部通过；新增提示音、通知模板、PWA 与登录限流的专项测试。
+
 
 ## 一键安装
 
@@ -15,10 +53,9 @@ OpenCovibe Web Server 是基于[OpenCovibe](https://github.com/AnyiWang/OpenCovi
 从 GitHub Release 安装最新版本：
 
 ```bash
-REPO="ZoomBili/OpenCovibe-web"
+REPO="ZoomBili/fastcoding"
 curl -fsSL "https://raw.githubusercontent.com/${REPO}/main/scripts/install-server.sh" \
   | sudo env OPENCOVIBE_REPO="$REPO" bash -s -- \
-      --version v0.2.6 \
       --workspace /vol1/1000/aicoding（替换为你的工作空间）
 ```
 
@@ -38,7 +75,6 @@ curl -fsSL "https://raw.githubusercontent.com/${REPO}/main/scripts/install-serve
 ```
 root@zh:/# curl -fsSL "https://raw.githubusercontent.com/${REPO}/main/scripts/install-server.sh" \
   | sudo env OPENCOVIBE_REPO="$REPO" bash -s -- \
-      --version v0.2.6 \
       --workspace /vol1/1000/aicoding
 [OpenCovibe] Using existing Claude Code: /vol1/1000/nodejs24/npm-global/bin/claude
 [OpenCovibe] Using existing Codex: /vol1/1000/nodejs24/npm-global/bin/codex
@@ -80,7 +116,6 @@ systemctl restart opencovibe
 ```bash
 curl -fsSL "https://raw.githubusercontent.com/${REPO}/main/scripts/install-server.sh" \
   | sudo env OPENCOVIBE_REPO="$REPO" bash -s -- \
-      --version v0.2.6 \
       --user alice \
       --workspace /home/alice/projects
 ```

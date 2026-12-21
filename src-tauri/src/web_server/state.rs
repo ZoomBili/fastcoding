@@ -8,6 +8,7 @@ use crate::agent::control::CliInfoCache;
 use crate::agent::spawn_locks::SpawnLocks;
 use crate::agent::stream::ProcessMap;
 use crate::storage::events::EventWriter;
+use crate::web_server::auth::AuthRateLimiter;
 use crate::web_server::broadcaster::{BroadcastEmitter, EventBroadcaster};
 use tokio_util::sync::CancellationToken;
 
@@ -48,4 +49,6 @@ pub struct AppState {
     pub bind_addr: Arc<String>,
     /// Allowed origins for CORS
     pub allowed_origins: Option<Vec<String>>,
+    /// Per-client failed sign-in tracker (in-memory, resets on restart)
+    pub auth_limiter: Arc<AuthRateLimiter>,
 }

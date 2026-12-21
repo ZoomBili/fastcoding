@@ -14,6 +14,8 @@ export interface Transport {
   subscribeRun(runId: string, lastSeq?: number): void;
   /** Unsubscribe from a run's events (WS only, no-op on desktop) */
   unsubscribeRun(runId: string): void;
+  /** Skip the reconnect backoff and try the socket immediately (WS only) */
+  forceReconnect?(): void;
 }
 
 let _instance: Transport | null = null;

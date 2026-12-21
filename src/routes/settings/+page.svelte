@@ -58,6 +58,7 @@
   import { dbg, dbgWarn, redactSensitive } from "$lib/utils/debug";
   import { splitPath } from "$lib/utils/format";
   import { IS_WINDOWS } from "$lib/utils/platform";
+  import { pwa, promptInstall } from "$lib/utils/pwa.svelte";
   import { t, LOCALE_REGISTRY, currentLocale, switchLocale } from "$lib/i18n/index.svelte";
   import { getTransport } from "$lib/transport";
 
@@ -237,6 +238,30 @@
   let webTunnelError = $state<string | null>(null);
   let webTunnelLinkCopied = $state(false);
   let lanIpRequestId = $state(0);
+  let installBusy = $state(false);
+  let loggingOut = $state(false);
+
+  async function handleInstallApp() {
+    if (installBusy) return;
+    installBusy = true;
+    try {
+      await promptInstall();
+    } finally {
+      installBusy = false;
+    }
+  }
+
+  async function handleLogout() {
+    if (loggingOut) return;
+    loggingOut = true;
+    try {
+      await fetch("/auth/logout", { method: "POST", credentials: "same-origin" });
+    } catch (e) {
+      dbgWarn("settings", "logout request failed", e);
+    } finally {
+      window.location.href = "/login";
+    }
+  }
 
   let debugOn = $state(isDebugMode());
   let logCopied = $state(false);
@@ -2007,6 +2032,57 @@
             </div>
           </div>
         </Card>
+
+        <!-- Install as app (PWA) -->
+        {#if !getTransport().isDesktop()}
+          <Card class="p-4 sm:p-6 space-y-4">
+            <div class="flex items-start justify-between gap-4">
+              <div>
+                <h2 class="text-sm font-semibold text-muted-foreground uppercase tracking-wider">
+                  {t("settings_general_installApp")}
+                </h2>
+                <p class="mt-1 text-xs text-muted-foreground">
+                  {pwa.installed
+                    ? t("settings_general_installAppInstalled")
+                    : pwa.ios
+                      ? t("settings_general_installAppIosHint")
+                      : t("settings_general_installAppDesc")}
+                </p>
+              </div>
+              {#if !pwa.installed && pwa.canInstall}
+                <Button
+                  variant="outline"
+                  size="sm"
+                  loading={installBusy}
+                  disabled={installBusy}
+                  onclick={handleInstallApp}
+                >
+                  {t("settings_general_installAppButton")}
+                </Button>
+              {/if}
+            </div>
+            {#if pwa.installed}
+              <p class="text-[11px] text-emerald-500">{t("settings_general_installAppRunning")}</p>
+            {/if}
+          </Card>
+
+          <!-- Web session / sign out -->
+          <Card class="p-4 sm:p-6 space-y-4">
+            <div class="flex flex-wrap items-start justify-between gap-4">
+              <div>
+                <h2 class="text-sm font-semibold text-muted-foreground uppercase tracking-wider">
+                  {t("settings_general_session")}
+                </h2>
+                <p class="mt-1 text-xs text-muted-foreground">
+                  {t("settings_general_sessionDesc")}
+                </p>
+              </div>
+              <Button variant="outline" size="sm" loading={loggingOut} onclick={handleLogout}>
+                {t("settings_general_logout")}
+              </Button>
+            </div>
+          </Card>
+        {/if}
 
         <!-- Web Server Card (desktop only) -->
         {#if getTransport().isDesktop()}

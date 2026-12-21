@@ -1,6 +1,5 @@
 {
   "settings_title": "Settings",
-
   "settings_tab_general": "General",
   "settings_tab_connection": "Connection",
   "settings_tab_cliConfig": "CLI Config",
@@ -9,7 +8,6 @@
   "settings_tab_debug": "Debug",
   "settings_tab_notifications": "Notifications",
   "settings_tab_automation": "Automation",
-
   "settings_automation_title": "Automation",
   "settings_automation_description": "Run an installed skill on a cron schedule. Tasks execute on the server, so they keep running after you close the browser.",
   "settings_automation_new": "New automation",
@@ -73,9 +71,8 @@
   "settings_automation_status_failed": "Failed",
   "settings_automation_status_stopped": "Stopped",
   "settings_automation_status_timeout": "Timed out",
-
   "settings_notifications_title": "Notifications",
-  "settings_notifications_desc": "Get notified when a turn finishes, fails, or the agent is waiting for approval — via WeCom or a custom HTTP endpoint.",
+  "settings_notifications_desc": "Get notified when a turn finishes, fails, or the agent is waiting for approval — in the browser, via WeCom, or through a custom HTTP endpoint.",
   "settings_notifications_enable": "Enable notifications",
   "settings_notifications_events": "Trigger events",
   "settings_notifications_onComplete": "Turn completed",
@@ -119,7 +116,7 @@
   "settings_notifications_httpDesc": "Send POST/GET requests to any HTTP endpoint — Bark, ntfy, a self-hosted gateway, etc.",
   "settings_notifications_httpEnable": "Enable custom HTTP",
   "settings_notifications_httpUrl": "Endpoint URL",
-  "settings_notifications_httpUrlDesc": "http/https. Placeholders are supported in the URL too.",
+  "settings_notifications_httpUrlDesc": "http/https. Placeholders work in the URL, headers, and body.",
   "settings_notifications_httpMethod": "Method",
   "settings_notifications_httpHeaders": "Headers",
   "settings_notifications_httpAddHeader": "Add header",
@@ -143,7 +140,6 @@
   "settings_notifications_loading": "Loading…",
   "settings_notifications_loadFailed": "Failed to load notification settings: {error}",
   "settings_notifications_invalidUrl": "Please enter a valid http/https URL.",
-
   "settings_general_saved": "Saved",
   "settings_general_connectionMode": "Connection Mode",
   "settings_general_modeCli": "CLI",
@@ -186,7 +182,6 @@
   "settings_local_setupHint_ccswitch": "Open CC Switch → Settings → enable \"Proxy Enabled\", then select a provider",
   "settings_local_setupHint_ccr": "Run \"ccr start\" to start the router only (do NOT use \"ccr code\"). Install: npm i -g @musistudio/claude-code-router",
   "settings_local_setupHint_ollama": "Run \"ollama serve\" to start the Ollama service",
-
   "settings_apiTest": "Test",
   "settings_apiTest_testing": "Testing...",
   "settings_apiTest_success": "Connected ({latency}ms)",
@@ -194,7 +189,6 @@
   "settings_apiTest_failed": "Connection failed",
   "settings_apiTest_noKey": "Enter an API key first",
   "settings_apiTest_noUrl": "Enter a base URL first",
-
   "codex_notInstalled": "Codex CLI not found. Install: npm i -g @openai/codex",
   "codex_notLoggedIn": "Codex not logged in. Run: codex login",
   "settings_codex_title": "Codex",
@@ -244,7 +238,6 @@
   "settings_codexHooks_label": "Hooks",
   "settings_codexHooks_count": "{count} configured",
   "settings_codexHooks_manage": "Manage",
-
   "settings_general_setupWizard": "Setup Wizard",
   "settings_general_setupWizardDesc": "Re-run the initial setup wizard to reconfigure CLI and authentication.",
   "settings_general_runWizard": "Run Wizard",
@@ -290,11 +283,9 @@
   "settings_general_language": "Language",
   "settings_general_displayLanguage": "Display Language",
   "settings_general_displayLanguageDesc": "Choose the language for the app interface",
-
   "settings_general_display": "Display",
   "settings_general_uiZoom": "Interface Scale",
   "settings_general_uiZoomDesc": "Adjust the overall size of the interface",
-
   "settings_cliConfig_loading": "Loading CLI config...",
   "settings_cliConfig_loadFailed": "Failed to load CLI config: {error}",
   "settings_cliConfig_retry": "Retry",
@@ -306,7 +297,6 @@
   "settings_cliConfig_advanced": "Advanced",
   "settings_cliConfig_projectOverride": "project override",
   "settings_cliConfig_footer": "Changes saved to ~/.claude/settings.json. Project overrides (.claude/settings.json) take precedence.",
-
   "settings_cliConfig_thinkingModeLabel": "Thinking Mode",
   "settings_cliConfig_thinkingModeDesc": "Enable extended thinking for complex problems",
   "settings_cliConfig_fastModeLabel": "Fast Mode",
@@ -343,7 +333,6 @@
   "settings_cliConfig_prStatusFooterDesc": "Show PR status in footer bar",
   "settings_cliConfig_updateChannelLabel": "Update Channel",
   "settings_cliConfig_updateChannelDesc": "Auto-update release channel",
-
   "settings_cliConfig_optDefault": "Default",
   "settings_cliConfig_optPlan": "Plan",
   "settings_cliConfig_optAutoEdit": "Auto Edit",
@@ -356,7 +345,6 @@
   "settings_cliConfig_optHighContrast": "High Contrast",
   "settings_cliConfig_optLatest": "Latest",
   "settings_cliConfig_optStable": "Stable",
-
   "settings_codexConfig_title": "Codex",
   "settings_codexConfig_warning": "Codex config unavailable: {warning}",
   "settings_codexConfig_warningDisabled": "Editing disabled until the issue is resolved.",
@@ -418,7 +406,6 @@
   "settings_codexFlags_ignoreRulesDesc": "--ignore-rules: skip user/project .rules execpolicy files. Dangerous — bypasses local command policies.",
   "settings_codexFlags_webSearchLabel": "Web search",
   "settings_codexFlags_webSearchDesc": "--search: enable the native web_search tool. New sessions only (resumed turns run without it).",
-
   "settings_shortcuts_appShortcuts": "App Shortcuts",
   "settings_shortcuts_inputFixed": "Input (fixed)",
   "settings_shortcuts_cliShortcuts": "Claude CLI Shortcuts",
@@ -426,7 +413,6 @@
   "settings_shortcuts_readOnly": "(read-only)",
   "settings_shortcuts_source": "Source: {source}",
   "settings_shortcuts_resetAll": "Reset All to Defaults",
-
   "settings_remote_title": "Remote Hosts",
   "settings_remote_desc": "Run Claude Code on remote machines via SSH. Requires key-based authentication.",
   "settings_remote_noHosts": "No remote hosts configured.",
@@ -478,7 +464,6 @@
   "settings_remote_sshKeyAlreadyExists": "Key already exists, skipping generation.",
   "settings_remote_cliNotFoundHint": "SSH connected but CLI not found. Run this on the remote machine to find the path:",
   "settings_remote_cliNotFoundHint2": "Then paste the full path into \"Claude CLI Path (remote)\" above and test again.",
-
   "settings_debug_title": "Debug Logging",
   "settings_debug_desc": "Enable detailed frontend logging.",
   "settings_debug_rustHint": "Rust logs:",
@@ -493,16 +478,13 @@
   "settings_debug_rustBackendLogs": "Rust backend logs (terminal):",
   "settings_debug_copy": "Copy",
   "settings_debug_maxEntries": "Logs are buffered in memory (max 2000 entries). Open DevTools Console to see live output.",
-
   "common_required": "required",
-
   "nav_chat": "Chat",
   "nav_explorer": "Explorer",
   "nav_extend": "Extend",
   "nav_memory": "Memory",
   "nav_usage": "Usage",
   "nav_settings": "Settings",
-
   "layout_appName": "OpenCovibe",
   "layout_newConversation": "New conversation",
   "layout_selectProjectFolder": "Select Project Folder",
@@ -528,7 +510,6 @@
   "layout_themeTitle_system": "Theme: System (click for Dark)",
   "layout_schemeTitle_warm": "Color scheme: Warm (click for Neutral)",
   "layout_schemeTitle_neutral": "Color scheme: Neutral (click for Warm)",
-
   "sidebar_skills": "Skills",
   "sidebar_mcpServers": "MCP Servers",
   "sidebar_plugins": "Plugins",
@@ -564,7 +545,6 @@
   "sidebar_removeProject": "Remove project",
   "sidebar_removeProjectConfirm": "Remove project folder",
   "sidebar_removeProjectDesc": "This project will be removed from sidebar. Data is kept on disk. Use 'Open folder' to add it back.",
-
   "statusbar_toggleSidebar": "Toggle sidebar (Ctrl+B)",
   "statusbar_contextTitle": "Context usage for the latest turn ({pct}% of {tokens} tokens). The CLI automatically compacts context when approaching the limit.",
   "statusbar_ctx": "ctx {pct}%",
@@ -606,7 +586,6 @@
   "statusbar_sshTitle": "Running on remote host: {name}",
   "statusbar_sessionTitle": "Click to rename",
   "statusbar_cliVersionTitle": "Claude CLI v{version} — Click to view release notes",
-
   "prompt_permAskLabel": "Ask",
   "prompt_permAskShort": "Ask",
   "prompt_permAskDesc": "Standard mode, asks before actions",
@@ -647,7 +626,6 @@
   "prompt_unsupportedFile": "Unsupported file type: .{ext}",
   "prompt_clipboardUnsupported": "File paste is not yet supported on this platform",
   "prompt_conversionFailed": "Failed to convert {name}",
-
   "common_cancel": "Cancel",
   "common_retry": "Retry",
   "common_copy": "Copy",
@@ -657,7 +635,6 @@
   "common_showAllItems": "Show all ({count} items)",
   "common_showAll": "Show all",
   "common_dismiss": "dismiss",
-
   "chat_examplePrompt1": "Build a login page with email and password",
   "chat_examplePrompt2": "Refactor this component to use TypeScript",
   "chat_examplePrompt3": "Write unit tests for the auth module",
@@ -770,7 +747,6 @@
   "chat_roleClaude": "Claude",
   "chat_copyMessage": "Copy message",
   "chat_thoughtProcess": "Thought process",
-
   "tool_interrupted": "interrupted",
   "tool_result": "Result",
   "tool_file": "{count} file",
@@ -808,11 +784,9 @@
   "tool_taskListStatus": "Status",
   "tool_taskListOwner": "Owner",
   "tool_taskListBlocked": "Blocked",
-
   "project_allProjects": "All Projects",
   "project_openFolder": "Open folder...",
   "sidebar_currentProject": "Project:",
-
   "plugin_title": "Skills",
   "plugin_desc": "Extend your agent with specialized knowledge and behavior",
   "plugin_discover": "Discover",
@@ -930,7 +904,6 @@
   "plugin_badgeHooks": "hooks",
   "plugin_badgeMcp": "MCP",
   "plugin_badgeLsp": "LSP",
-
   "team_noActiveTeams": "No active teams",
   "team_emptyDesc": "Start a team session in Claude Code to see teams here. Team data is read from ~/.claude/teams/.",
   "team_membersCount": "{count} members",
@@ -978,7 +951,6 @@
   "team_minutesAgo": "{count}m ago",
   "team_hoursAgo": "{count}h ago",
   "team_daysAgo": "{count}d ago",
-
   "usage_title": "Usage",
   "usage_subtitle": "Token costs and run statistics",
   "usage_globalCodexNote": "Global usage covers both Claude Code and Codex sessions. Codex cost is estimated from token usage (the Codex CLI doesn't report cost).",
@@ -1022,7 +994,6 @@
   "usage_longestStreak": "{count} day best",
   "usage_heatmapLess": "Less",
   "usage_heatmapMore": "More",
-
   "nav_history": "History",
   "history_title": "History",
   "history_subtitle": "Browse and search your AI coding sessions",
@@ -1063,7 +1034,6 @@
   "history_agent": "Agent",
   "history_allProjects": "All Projects",
   "history_allAgents": "All Agents",
-
   "common_allow": "Allow",
   "common_deny": "Deny",
   "common_denied": "Denied",
@@ -1073,7 +1043,6 @@
   "common_redirecting": "Redirecting to chat...",
   "common_edit": "Edit",
   "common_preview": "Preview",
-
   "explorer_closeDiff": "Close diff",
   "explorer_noChanges": "No changes",
   "explorer_selectFile": "Select a file to preview",
@@ -1083,7 +1052,6 @@
   "explorer_emptyFile": "Empty file",
   "explorer_discardConfirm": "You have unsaved changes. Discard them?",
   "explorer_saveDisabledInPreview": "Switch to Edit mode to save",
-
   "release_goBack": "Go back",
   "release_title": "Release Notes",
   "release_cliChangelog": "Claude Code Changelog",
@@ -1093,7 +1061,6 @@
   "release_noMatching": "No matching releases found",
   "release_clearSearch": "Clear search",
   "release_current": "current",
-
   "runs_title": "Run History",
   "runs_searchPlaceholder": "Search runs...",
   "runs_filterAll": "All",
@@ -1106,7 +1073,6 @@
   "runs_goToChat": "Go to Chat",
   "runs_noMatching": "No matching runs",
   "runs_adjustSearch": "Try adjusting your search or filters",
-
   "runs_tabHistory": "History",
   "runs_tabSearch": "Search",
   "runs_tabFavorites": "Favorites",
@@ -1129,9 +1095,7 @@
   "runs_tagReview": "review",
   "runs_tagDesign": "design",
   "runs_tagFix": "fix",
-
   "sidebar_favorites": "Favorites",
-
   "memory_saved": "Saved",
   "memory_unsavedChanges": "Unsaved changes",
   "memory_setProjectFirst": "Set a project working directory first",
@@ -1144,17 +1108,13 @@
   "memory_noContent": "No content to preview.",
   "memory_reload": "Reload",
   "memory_discardConfirm": "You have unsaved changes. Discard them?",
-
   "error_title": "Something went wrong",
   "error_defaultMessage": "An unexpected error occurred",
   "error_backToChat": "Back to Chat",
-
   "hook_reviewTitle": "Hook Review: {type}",
   "hook_tool": "Tool: {name}",
-
   "context_title": "Context Usage",
   "context_estimatedUsage": "Estimated usage by category",
-
   "cost_sessionCost": "Session Cost",
   "cost_totalCost": "Total cost:",
   "cost_durationApi": "Duration (API):",
@@ -1165,14 +1125,12 @@
   "cost_tokenLabels": "in · out · cache r · cache w",
   "cost_web": "web",
   "cost_viewDetailed": "View detailed usage",
-
   "keybinding_pressCombo": "Press key combo...",
   "keybinding_reservedBySystem": "Reserved by system",
   "keybinding_useAnyway": "Use anyway",
   "keybinding_confirm": "Confirm",
   "keybinding_resetDefault": "Reset to default",
   "keybinding_editShortcut": "Edit shortcut",
-
   "mcp_searchPlaceholder": "Search MCP servers...",
   "mcp_refreshTitle": "Refresh",
   "mcp_scopeUser": "User",
@@ -1218,7 +1176,6 @@
   "mcp_enable": "Enable",
   "mcp_disable": "Disable",
   "mcp_sessionInactive": "Session inactive — actions disabled",
-
   "features_title": "Codex Features",
   "features_refresh": "Refresh features",
   "features_nextSessionHint": "Changes are saved to config and take effect next session.",
@@ -1236,18 +1193,15 @@
   "features_stageStable": "Stable",
   "features_stageDev": "In development",
   "features_stageDeprecated": "Deprecated",
-
   "notes_title": "Release Notes",
   "notes_cliTitle": "CLI Release Notes",
   "notes_latest": "latest",
   "notes_viewAll": "View all {count} versions",
-
   "model_customModel": "Custom model...",
   "model_group_provider": "Provider",
   "model_group_builtin": "Built-in",
   "model_placeholder": "model-id...",
   "model_set": "Set",
-
   "toolActivity_title": "Tool Activity",
   "toolActivity_collapse": "Collapse sidebar",
   "toolActivity_show": "Show Tool Activity",
@@ -1255,7 +1209,6 @@
   "toolActivity_turn": "Turn {index}:",
   "toolActivity_systemResume": "System / Resume",
   "toolActivity_scrollToTurn": "Scroll to this turn",
-
   "cmd_placeholder": "Type a command...",
   "cmd_esc": "ESC",
   "cmd_noCommandsFound": "No commands found",
@@ -1270,17 +1223,14 @@
   "cmd_workingTreeClean": "Working tree clean",
   "cmd_cliInstalled": "Installed",
   "cmd_cliNotFound": "Not found",
-
   "perm_title": "Tool Permission",
   "perm_agentWantsToUse": "The agent wants to use",
   "perm_shellWarning": "This will execute a shell command on your system.",
-
   "diff_unstaged": "Unstaged",
   "diff_staged": "Staged",
   "diff_noChanges": "No changes found",
   "diff_noCwd": "No working directory set. Open a project first.",
   "diff_failed": "Git diff failed",
-
   "inline_question": "Question",
   "inline_questionsCount": "Questions ({answered}/{total})",
   "inline_submit": "Submit",
@@ -1296,11 +1246,9 @@
   "inline_subagent": "Sub-agent",
   "batch_status": "{completed}/{total} completed · {running} running",
   "batch_failed": "{failed} failed",
-
   "toolBurst_calls": "{total} tool calls",
   "toolBurst_completed": "{completed}/{total} completed",
   "toolBurst_failed": "{failed} failed",
-
   "toolbar_planModeTitle": "Plan mode: agent reads but doesn't edit files",
   "toolbar_planOn": "Plan ON",
   "toolbar_planOff": "Plan OFF",
@@ -1313,21 +1261,16 @@
   "toolbar_exportTitle": "Export conversation as Markdown",
   "toolbar_export": "Export",
   "toolbar_paletteTitle": "Command palette (Cmd+K)",
-
   "runItem_resumeTitle": "Resume session",
-
   "terminal_title": "Terminal",
   "terminal_newOutput": "New output",
-
   "common_removeAttachment": "Remove attachment",
-
   "toolActivity_scrollToTool": "Scroll to tool in timeline",
   "toolActivity_tabTools": "Tools",
   "toolActivity_tabContext": "Context",
   "toolActivity_tabFiles": "Files",
   "toolActivity_tabInfo": "Info",
   "toolActivity_tabTasks": "Tasks",
-
   "bgTask_empty": "No background tasks",
   "filesPanel_noFiles": "No file operations yet",
   "filesPanel_notLocatable": "Cannot locate the corresponding tool call",
@@ -1335,7 +1278,6 @@
   "preview_remoteUnsupported": "File preview is not supported for remote sessions",
   "preview_tooLarge": "File too large to preview inline. Open in Explorer.",
   "toolDetail_previewFile": "Open in preview pane",
-
   "infoPanel_noInfo": "Session info will appear after the session starts.",
   "infoPanel_session": "Session",
   "infoPanel_sessionId": "Session ID",
@@ -1369,7 +1311,6 @@
   "contextPanel_history": "History",
   "contextPanel_turn": "T{index}",
   "contextPanel_noData": "Context data will appear after the first turn.",
-
   "toolSelector_addCustomPlaceholder": "Add custom tool...",
   "toolSelector_add": "Add",
   "toolSelector_readDesc": "Read files",
@@ -1380,7 +1321,6 @@
   "toolSelector_grepDesc": "Search content",
   "toolSelector_webFetchDesc": "Fetch URLs",
   "toolSelector_webSearchDesc": "Search web",
-
   "slashMenu_backToCommands": "Back to commands",
   "slashMenu_catSession": "Session",
   "slashMenu_catCoding": "Coding",
@@ -1398,10 +1338,8 @@
   "fast_alreadyOn": "Fast mode is already ON",
   "fast_alreadyOff": "Fast mode is already OFF",
   "fast_usage": "Usage: /fast [on|off]",
-
   "settings_shortcuts_conflictsWith": "Conflicts with: {label}",
   "settings_shortcuts_cliDefaults": "CLI defaults",
-
   "setup_agentChoiceTitle": "Which CLI do you want to set up?",
   "setup_agentChoiceDesc": "Pick one to start. You can install the other later from Settings.",
   "setup_agentClaudeName": "Claude Code",
@@ -1443,23 +1381,19 @@
   "setup_allSet": "You're All Set!",
   "setup_allSetDesc": "Everything is configured. Let's start coding.",
   "setup_start": "Start",
-
   "chat_checkSettings": "Check Settings",
   "prompt_platformTitle": "API Platform",
   "prompt_noPlatformKey": "No API key — configure in Settings",
-
   "chat_runningLocally": "Running locally",
   "chat_addRemoteMachine": "Add remote machine",
   "chat_cliVersion": "v{version}",
   "chat_cliChannelSwitched": "Update channel set to {channel}. CLI will update on next restart.",
   "chat_cliChannelDisabledHint": "Only takes effect on new sessions",
   "chat_cliUpdateAvailable": "{version} available",
-
   "chat_initHintAction": "/init",
   "chat_initHintDismiss": "Dismiss",
   "chat_initHintTargetClaude": "to create CLAUDE.md",
   "chat_initHintTargetAgents": "to create AGENTS.md",
-
   "settings_general_customEndpoints": "Custom Endpoints",
   "settings_general_addCustom": "Add Custom",
   "settings_general_customName": "Name",
@@ -1468,9 +1402,8 @@
   "settings_general_customNamePlaceholder": "My Endpoint",
   "settings_general_customNameLabel": "Name",
   "settings_general_authType": "Auth Type",
-
   "inline_applyHookContext": "Apply hook context",
-  "inline_permissionPending": "Waiting for permission\u2026",
+  "inline_permissionPending": "Waiting for permission…",
   "perm_nPermissions": "{count} permissions required",
   "perm_allowAll": "Allow All ({count})",
   "perm_denyAll": "Deny All",
@@ -1478,9 +1411,7 @@
   "inline_otherPlaceholder": "Type something...",
   "inline_submitOther": "Submit",
   "inline_planLabel": "Plan: {name}",
-
   "common_denyAndStop": "Deny & Stop",
-
   "plan_readyToCode": "Ready to code?",
   "plan_approvalDesc": "Claude has written a plan and is ready to execute. How would you like to proceed?",
   "plan_requestedPermissions": "Requested permissions:",
@@ -1490,7 +1421,6 @@
   "plan_keepPlanning": "Keep planning",
   "plan_feedbackPlaceholder": "Tell Claude what to change...",
   "plan_cannotRebuild": "Unable to reconstruct the full plan. Scroll up to view the relevant changes.",
-
   "auth_sourceLabel": "Auth source",
   "auth_cliAuth": "CLI Auth",
   "auth_appApiKey": "App API Key",
@@ -1537,7 +1467,6 @@
   "settings_auth_cliApiKeySourceShell": "Source: shell config ({path})",
   "settings_auth_appApiKeyTitle": "App API Key",
   "settings_auth_appApiKeyDesc": "Managed by App, injected as environment variable when starting CLI.",
-
   "error_category_context_limit": "Context Limit",
   "error_category_budget_limit": "Budget Limit",
   "error_category_auth_issue": "Auth Issue",
@@ -1545,7 +1474,6 @@
   "error_category_session_timeout": "Session Timeout",
   "error_category_tool_issue": "Tool Issue",
   "error_category_unknown": "Error",
-
   "error_guidance_context_limit": "The conversation context is too large. Try forking to start fresh with a summary.",
   "error_guidance_budget_limit": "Budget limit reached. Adjust max_budget_usd in settings to continue.",
   "error_guidance_auth_issue": "Authentication failed. Check your API key or login status in settings.",
@@ -1553,20 +1481,15 @@
   "error_guidance_session_timeout": "The session timed out waiting for a response. This may be caused by a pending permission prompt, slow API, or unresponsive MCP server. Try resuming or starting a new chat.",
   "error_guidance_tool_issue": "A tool encountered an error. Check the tool output for details.",
   "error_guidance_unknown": "An unexpected error occurred. You can retry or dismiss.",
-
   "statusbar_compactDetail": "{full}x full, {micro}x micro compaction",
   "statusbar_durationPerTurn": "Per turn",
-
   "plan_openRemote": "Open in Claude",
-
   "bgTask_title": "Background Tasks ({count})",
   "bgTask_active": "{count} running",
   "bgTask_activeTitle": "{count} background tasks running",
-
   "screenshot_notSupported": "Screenshot capture is only supported on macOS",
   "screenshot_captured": "Screenshot captured",
   "prompt_screenshot": "Capture screenshot",
-
   "prompt_slashCommands": "Slash commands (/)",
   "quickAction_continue": "Continue",
   "quickAction_compact": "Compact",
@@ -1580,7 +1503,6 @@
   "quickAction_clear": "Clear",
   "quickAction_more": "More...",
   "quickAction_moreTitle": "Show all slash commands",
-
   "cliImport_agent_claude": "Claude",
   "cliImport_agent_codex": "Codex",
   "cliSync_turns": "{count} turns",
@@ -1618,7 +1540,6 @@
   "cliSync_reconciling": "Reconciling...",
   "cliSync_usageIncomplete": "Some usage data could not be reconstructed",
   "cliSync_usageIncompleteHint": "Usage data incomplete — imported from CLI",
-
   "shortcutHelp_title": "Keyboard Shortcuts",
   "shortcutHelp_global": "Global",
   "shortcutHelp_chat": "Chat",
@@ -1645,7 +1566,6 @@
   "toast_rewindSuccess": "Changes reverted",
   "error_rewindNoCheckpoint": "No file checkpoint found to rewind to",
   "error_rewindFailed": "Failed to rewind files",
-
   "rewind_modalTitle": "Rewind to Checkpoint",
   "rewind_selectCheckpoint": "Select a checkpoint to rewind to:",
   "rewind_noCheckpoints": "No checkpoints available in this session.",
@@ -1675,7 +1595,6 @@
   "statusbar_verboseTitle": "Verbose output enabled",
   "prompt_stashBadge": "Stashed",
   "prompt_stashRestore": "Click to restore stashed prompt",
-
   "infoPanel_auth": "Authentication",
   "infoPanel_authSource": "Auth Source",
   "infoPanel_platformName": "Platform",
@@ -1685,7 +1604,6 @@
   "infoPanel_goConfig": "Config",
   "infoPanel_goUsage": "Usage",
   "statusPanel_noSession": "No active session",
-
   "doctor_title": "Diagnostics Report",
   "doctor_sectionInstallation": "Installation",
   "doctor_sectionAuth": "Authentication",
@@ -1734,9 +1652,7 @@
   "doctor_codexLoggedIn": "Codex CLI: logged in ({method})",
   "doctor_codexNotLoggedIn": "Codex CLI: not logged in",
   "doctor_failed": "Doctor failed",
-
   "sidebar_hooks": "Hooks",
-
   "hooks_title": "Hooks",
   "hooks_desc": "Shell commands and prompts that run at specific lifecycle events",
   "hooks_loading": "Loading hook configuration...",
@@ -1790,17 +1706,14 @@
   "hooks_agentLabel": "Agent",
   "hooks_claudeWarning": "Claude hooks warning: {detail}",
   "hooks_codexWarning": "Codex hooks warning: {detail}",
-
   "todos_empty": "No todos currently tracked.",
   "todos_panelHeader": "Tasks",
   "todos_panelSummary": "{done}/{total} done",
-
   "slashTasks_empty": "No background tasks in this session.",
   "slashTasks_notFound": "Task not found: {id}",
   "slashTasks_ambiguous": "Multiple tasks match \"{id}\":",
   "slashTasks_hint": "Use `/tasks <task_id>` to view task output.",
   "slashTasks_outputError": "Could not read task output: {error}",
-
   "chat_addDirSaved": "Directory added: {path}\n(will be included on next session start)",
   "chat_addDirDuplicate": "Directory already added: {path}",
   "chat_addDirFailed": "Failed to add directory: {error}",
@@ -1808,10 +1721,8 @@
   "chat_addDirUnsupported": "add-dir is only supported for Claude agent",
   "chat_addDirNextSession": "Added {path} — takes effect on the next session / new thread (write-enabled modes only)",
   "chat_addDirInvalidPath": "Path contains invalid characters",
-
   "skillSelector_label": "Skills",
   "skillSelector_empty": "No skills found. Add skills in .claude/skills/ to get started.",
-
   "sidebar_agents": "Agents",
   "agent_title": "Agents",
   "agent_desc": "Manage agent definitions that Claude uses to delegate specialized tasks.",
@@ -1863,7 +1774,6 @@
   "agent_inherit": "inherit",
   "agent_noTools": "No tools specified",
   "agent_allTools": "All tools (inherited)",
-
   "appUpdate_available": "A new version ({version}) is available.",
   "appUpdate_download": "Download",
   "appUpdate_dismiss": "Dismiss",
@@ -1871,12 +1781,10 @@
   "appUpdate_checking": "Checking...",
   "appUpdate_upToDate": "You are already on the latest version (v{version}).",
   "appUpdate_checkFailed": "Failed to check for updates. Please try again later.",
-
   "drag_foldersInserted": "{count} folder(s) added as path reference",
   "drag_filesAsPathRef": "{count} file(s) added as path reference",
   "drag_processing": "Processing files...",
   "common_listSeparator": "; ",
-
   "permissions_title": "Permissions",
   "permissions_rules": "Rules",
   "permissions_allow": "Allow",
@@ -1890,13 +1798,11 @@
   "permissions_addPlaceholder": "e.g. Bash(npm test)",
   "permissions_deleteConfirm": "Remove rule",
   "permissions_projectUnavailable": "Project permissions unavailable: {reason}",
-
   "elicitation_title": "MCP Input Required",
   "elicitation_pending": "{count} pending",
   "elicitation_open_url": "Open authentication URL",
   "elicitation_accept": "Submit",
   "elicitation_decline": "Decline",
-
   "preview_label": "Preview",
   "preview_opened": "Preview window opened",
   "preview_closed": "Preview window closed",
@@ -1920,12 +1826,10 @@
   "extend_skills_sourceKind_legacy": "Legacy",
   "extend_skills_sourceKind_projectAgents": "Project skill",
   "extend_skills_sourceKind_projectCodex": "Config layer skill",
-
   "export_noConversation": "No conversation to export",
   "export_htmlSuccess": "Exported HTML",
   "export_htmlFailed": "Export failed",
   "export_htmlButton": "Export as HTML",
-
   "scheduled_tasks_count": "{count} scheduled",
   "scheduled_tasks_listButton": "Ask Claude to list",
   "scheduled_tasks_listTooltip": "Ask Claude to list scheduled tasks",
@@ -1935,5 +1839,46 @@
   "scheduled_tasks_cancelTimeout": "Still active — try again",
   "scheduled_tasks_waitForTurn": "Wait for current turn",
   "scheduled_tasks_oneShot": "Once",
-  "scheduled_tasks_expiryNote": "Tasks expire after 7 days (CLI managed)"
+  "scheduled_tasks_expiryNote": "Tasks expire after 7 days (CLI managed)",
+  "settings_notifications_sound": "Alert sound",
+  "settings_notifications_soundDesc": "Play a synthesized tone when a turn completes, fails, or waits for approval. Works on phones and plain HTTP — no notification permission required. Applies to this browser only.",
+  "settings_notifications_soundEnable": "Enable alert sound",
+  "settings_notifications_soundUnsupported": "This browser does not support Web Audio.",
+  "settings_notifications_soundTone": "Tone",
+  "settings_notifications_soundChime": "Chime (rising)",
+  "settings_notifications_soundBell": "Bell",
+  "settings_notifications_soundPulse": "Pulse (double ping)",
+  "settings_notifications_soundAlert": "Alert (triple beep)",
+  "settings_notifications_soundVolume": "Volume",
+  "settings_notifications_soundTest": "Play preview",
+  "settings_notifications_soundOnlyAway": "Only when this tab is in the background",
+  "settings_notifications_soundHint": "Browsers only allow audio after your first interaction with the page (clicking Play preview or sending a message unlocks it). On iPhone, the ring/silent switch mutes web sounds.",
+  "settings_notifications_soundNeedsMaster": "The notification master switch must also be on to hear alerts.",
+  "settings_notifications_presetLabel": "Quick templates",
+  "settings_notifications_presetCustomHint": "Pick a template to prefill the request, then replace the placeholder key/token. Placeholders work in the URL, headers, and body.",
+  "settings_notifications_presetBark": "Bark (iOS)",
+  "settings_notifications_presetBarkHint": "Bark app → copy your device key and replace YOUR_BARK_KEY. Keep api.day.app or point the URL at your self-hosted Bark server.",
+  "settings_notifications_presetNtfy": "ntfy",
+  "settings_notifications_presetNtfyHint": "Replace YOUR_TOPIC with your ntfy topic (or change the URL to your self-hosted ntfy server), install the ntfy app and subscribe to that topic.",
+  "settings_notifications_presetFeishu": "Feishu / Lark",
+  "settings_notifications_presetFeishuHint": "Feishu group → Settings → Bots → Add custom bot, then replace YOUR_WEBHOOK_TOKEN. With keyword security enabled, add “OpenCovibe” or “AI Coding”.",
+  "settings_notifications_presetDingtalk": "DingTalk",
+  "settings_notifications_presetDingtalkHint": "DingTalk group → Group settings → Smart assistant → Add custom robot, then replace YOUR_ACCESS_TOKEN. With keyword security, use “AI Coding”.",
+  "settings_notifications_presetSlack": "Slack",
+  "settings_notifications_presetSlackHint": "Create an Incoming Webhook in your Slack app, then replace the three path segments in the URL.",
+  "settings_notifications_presetDiscord": "Discord",
+  "settings_notifications_presetDiscordHint": "Discord channel → Edit channel → Integrations → Webhooks → New webhook, then replace the webhook ID and token in the URL.",
+  "settings_notifications_presetPushplus": "PushPlus (WeChat)",
+  "settings_notifications_presetPushplusHint": "PushPlus → copy your token and replace YOUR_PUSHPLUS_TOKEN to receive pushes in WeChat.",
+  "settings_general_installApp": "Install app",
+  "settings_general_installAppDesc": "Add OpenCovibe to your desktop or home screen for a full-screen, app-like window and offline shell.",
+  "settings_general_installAppIosHint": "On iPhone/iPad: open this page in Safari, tap Share, then choose “Add to Home Screen”.",
+  "settings_general_installAppButton": "Install app",
+  "settings_general_installAppInstalled": "OpenCovibe is running as an installed app.",
+  "settings_general_installAppRunning": "Installed — launch it from your home screen or app list.",
+  "settings_general_session": "Browser session",
+  "settings_general_sessionDesc": "Signing out revokes this browser's session on the server. Other devices stay signed in.",
+  "settings_general_logout": "Sign out",
+  "connection_reconnecting": "Connection lost — reconnecting…",
+  "connection_retry": "Retry now"
 }

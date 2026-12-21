@@ -1,6 +1,8 @@
-use axum::extract::State;
-use axum::http::{header, Method};
-use axum::response::Json;
+use axum::body::Body;
+use axum::extract::{Path, State};
+use axum::http::{header, HeaderValue, Method, Request, Response, StatusCode};
+use axum::middleware::Next;
+use axum::response::{IntoResponse, Json};
 use axum::routing::{get, post};
 use axum::Router;
 use serde_json::json;
@@ -20,7 +22,14 @@ pub fn build_router(state: AppState) -> Router {
     let public_routes = Router::new()
         .route("/health", get(health))
         .route("/auth", post(auth::auth_handler))
-        .route("/login", get(auth::login_page));
+        .route("/auth/logout", post(auth::logout_handler))
+        .route("/login", get(auth::login_page))
+        // PWA assets must be reachable before authentication so browsers can
+        // fetch the manifest / service worker / icons for the login page too.
+        .route("/manifest.webmanifest", get(manifest_asset))
+        .route("/sw.js", get(service_worker_asset))
+        .route("/favicon.ico", get(favicon_asset))
+        .route("/icons/:file", get(icon_asset));
 
     // WebSocket route (self-authenticating inside handler)
     let ws_routes = Router::new().route("/ws", get(ws::ws_handler));
@@ -42,7 +51,117 @@ pub fn build_router(state: AppState) -> Router {
         .merge(ws_routes)
         .merge(cookie_routes)
         .layer(cors_layer)
+        .layer(axum::middleware::from_fn(security_headers))
         .with_state(state)
+}
+
+/// Baseline hardening headers applied to every response.
+async fn security_headers(req: Request<Body>, next: Next) -> Response<Body> {
+    let mut res = next.run(req).await;
+    let headers = res.headers_mut();
+    headers.insert(
+        "x-content-type-options",
+        HeaderValue::from_static("nosniff"),
+    );
+    headers.insert("x-frame-options", HeaderValue::from_static("DENY"));
+    headers.insert("referrer-policy", HeaderValue::from_static("no-referrer"));
+    headers.insert(
+        "permissions-policy",
+        HeaderValue::from_static("camera=(), microphone=(), geolocation=()"),
+    );
+    res
+}
+
+/// Build a response for an asset embedded in the frontend build.
+async fn embedded_or_dev_asset(path: &str, extra_headers: &[(&str, &str)]) -> Response<Body> {
+    let mut builder = if let Some(content) = get_embedded_file(path) {
+        let mime = mime_guess::from_path(path)
+            .first_or_octet_stream()
+            .to_string();
+        Response::builder()
+            .status(StatusCode::OK)
+            .header("content-type", mime)
+            .header("x-content-type-options", "nosniff")
+            .body(Body::from(content))
+            .unwrap_or_else(|_| Response::new(Body::empty()))
+    } else {
+        #[cfg(debug_assertions)]
+        {
+            // Dev builds serve static files from Vite instead of the embedded dir.
+            let url = format!("http://localhost:1420/{}", path);
+            match reqwest::get(&url).await {
+                Ok(resp) if resp.status().is_success() => {
+                    let mime = mime_guess::from_path(path)
+                        .first_or_octet_stream()
+                        .to_string();
+                    match resp.bytes().await {
+                        Ok(bytes) => Response::builder()
+                            .status(StatusCode::OK)
+                            .header("content-type", mime)
+                            .body(Body::from(bytes))
+                            .unwrap_or_else(|_| Response::new(Body::empty())),
+                        Err(_) => (StatusCode::BAD_GATEWAY, "Bad Gateway").into_response(),
+                    }
+                }
+                _ => (StatusCode::NOT_FOUND, "Not Found").into_response(),
+            }
+        }
+        #[cfg(not(debug_assertions))]
+        {
+            (StatusCode::NOT_FOUND, "Not Found").into_response()
+        }
+    };
+    let headers = builder.headers_mut();
+    for (name, value) in extra_headers {
+        if let (Ok(name), Ok(value)) = (
+            axum::http::HeaderName::from_bytes(name.as_bytes()),
+            HeaderValue::from_str(value),
+        ) {
+            headers.insert(name, value);
+        }
+    }
+    builder
+}
+
+async fn manifest_asset() -> Response<Body> {
+    embedded_or_dev_asset(
+        "manifest.webmanifest",
+        &[
+            ("content-type", "application/manifest+json"),
+            ("cache-control", "no-cache"),
+        ],
+    )
+    .await
+}
+
+async fn service_worker_asset() -> Response<Body> {
+    embedded_or_dev_asset(
+        "sw.js",
+        &[
+            ("content-type", "text/javascript; charset=utf-8"),
+            ("cache-control", "no-cache"),
+            ("service-worker-allowed", "/"),
+        ],
+    )
+    .await
+}
+
+async fn favicon_asset() -> Response<Body> {
+    embedded_or_dev_asset("favicon.ico", &[("cache-control", "public, max-age=86400")]).await
+}
+
+async fn icon_asset(Path(file): Path<String>) -> Response<Body> {
+    let valid = !file.is_empty()
+        && file.len() <= 64
+        && !file.contains("..")
+        && file
+            .chars()
+            .all(|c| c.is_ascii_alphanumeric() || matches!(c, '-' | '_' | '.'));
+    if !valid {
+        return (StatusCode::NOT_FOUND, "Not Found").into_response();
+    }
+    let path = format!("icons/{file}");
+    embedded_or_dev_asset(&path, &[("cache-control", "public, max-age=86400")]).await
 }
 
 /// Health endpoint — public, minimal info only

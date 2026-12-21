@@ -309,7 +309,8 @@
             {#each availableMethods as method, i}
               <div class="rounded-lg border border-border p-3 bg-muted/30">
                 <div class="flex items-center gap-3">
-                  <code class="min-w-0 flex-1 select-all break-all text-sm font-mono text-foreground/90"
+                  <code
+                    class="min-w-0 flex-1 select-all break-all text-sm font-mono text-foreground/90"
                     >$ {method.command}</code
                   >
                   {#if i === 0}

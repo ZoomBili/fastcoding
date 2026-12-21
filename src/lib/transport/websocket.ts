@@ -9,6 +9,7 @@
  * - Auto _subscribe/_unsubscribe for run-scoped events
  */
 import { dbg, dbgWarn } from "$lib/utils/debug";
+import { setConnectionStatus } from "$lib/utils/connection.svelte";
 import type { Transport } from "./index";
 
 interface PendingRequest {
@@ -26,6 +27,8 @@ export class WsTransport implements Transport {
   /** Runs we've subscribed to on the server */
   private subscribedRuns = new Set<string>();
   private reconnectDelay = 1000;
+  private reconnectAttempts = 0;
+  private reconnectTimer: ReturnType<typeof setTimeout> | null = null;
   private shouldReconnect = true;
   private connectPromise: Promise<void> | null = null;
 
@@ -76,6 +79,8 @@ export class WsTransport implements Transport {
     ws.onopen = () => {
       dbg("transport", "ws.connected");
       this.reconnectDelay = 1000;
+      this.reconnectAttempts = 0;
+      setConnectionStatus("online");
       // Re-subscribe to all previously subscribed runs
       this.resubscribeAll();
       settle();
@@ -125,8 +130,12 @@ export class WsTransport implements Transport {
 
       if (this.shouldReconnect) {
         const delay = Math.min(this.reconnectDelay, 30000);
-        dbg("transport", "ws.reconnecting", { delay });
-        setTimeout(() => {
+        this.reconnectAttempts += 1;
+        setConnectionStatus("reconnecting", this.reconnectAttempts, delay);
+        dbg("transport", "ws.reconnecting", { delay, attempt: this.reconnectAttempts });
+        if (this.reconnectTimer) clearTimeout(this.reconnectTimer);
+        this.reconnectTimer = setTimeout(() => {
+          this.reconnectTimer = null;
           this.reconnectDelay = Math.min(this.reconnectDelay * 2, 30000);
           // Reconnect attempts are fire-and-forget; swallow the rejection
           // (the next invoke/listen will surface a real error if needed).
@@ -156,6 +165,25 @@ export class WsTransport implements Transport {
   private async ensureConnected(): Promise<void> {
     if (this.ws && this.ws.readyState === WebSocket.OPEN) return;
     await this.connect();
+  }
+
+  /** Skip the reconnect backoff (banner retry button / browser online event). */
+  forceReconnect(): void {
+    if (
+      this.ws &&
+      (this.ws.readyState === WebSocket.OPEN || this.ws.readyState === WebSocket.CONNECTING)
+    ) {
+      return;
+    }
+    if (this.reconnectTimer) {
+      clearTimeout(this.reconnectTimer);
+      this.reconnectTimer = null;
+    }
+    this.reconnectDelay = 1000;
+    setConnectionStatus("reconnecting", Math.max(this.reconnectAttempts, 1), 0);
+    this.ensureConnected().catch((e) => {
+      dbgWarn("transport", "ws.forceReconnectFailed", e);
+    });
   }
 
   /** Re-subscribe all tracked runs after reconnect */

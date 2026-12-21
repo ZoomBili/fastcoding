@@ -2,6 +2,9 @@
   import "../app.css";
   import { escapeHtml } from "$lib/utils/ansi";
   import * as desktopNotifications from "$lib/utils/desktop-notifications";
+  import { initAlertSoundUnlock } from "$lib/utils/notification-sound";
+  import { initPwa, registerServiceWorker } from "$lib/utils/pwa.svelte";
+  import ConnectionBanner from "$lib/components/ConnectionBanner.svelte";
   import { APP_VERSION } from "$lib/version";
   import {
     listRuns,
@@ -595,6 +598,12 @@
 
   // Use onMount for initialization (not $effect - avoids accidental reactive tracking)
   onMount(() => {
+    // PWA install prompt tracking + offline-shell service worker (prod only).
+    initPwa();
+    registerServiceWorker();
+    // Resume Web Audio on the first user gesture so completion sounds work later.
+    initAlertSoundUnlock();
+
     // Remove splash screen
     const splash = document.getElementById("app-splash");
     if (splash) {
@@ -1353,6 +1362,8 @@
 {/snippet}
 
 <svelte:window onkeydown={handleKeydown} />
+
+<ConnectionBanner />
 
 <div class="flex h-app overflow-hidden">
   <!-- Sidebar: Icon Rail + Content Panel -->

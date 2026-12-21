@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -Eeuo pipefail
 
-REPO="${OPENCOVIBE_REPO:-ZoomBili/OpenCovibe-web}"
+REPO="${OPENCOVIBE_REPO:-ZoomBili/fastcoding}"
 VERSION="${OPENCOVIBE_VERSION:-latest}"
 PREFIX="${OPENCOVIBE_PREFIX:-/usr/local}"
 RUN_USER="${OPENCOVIBE_USER:-}"

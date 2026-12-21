@@ -273,6 +273,11 @@ export function setSettings(settings: NotificationSettings | null): void {
   cachedSettings = settings;
 }
 
+/** Latest server-side notification settings, shared with sibling alert channels. */
+export function getCachedNotificationSettings(): NotificationSettings | null {
+  return cachedSettings;
+}
+
 export async function requestPermission(): Promise<DesktopPermission> {
   const Ctor = notificationCtor();
   if (!Ctor) return "unsupported";

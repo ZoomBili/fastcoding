@@ -319,7 +319,9 @@
         <span class="h-2 w-2 rounded-full bg-amber-400 shrink-0" title={t("explorer_modified")}
         ></span>
       {/if}
-      <span class="min-w-0 flex-1 truncate text-[11px] text-muted-foreground max-sm:hidden">{path}</span>
+      <span class="min-w-0 flex-1 truncate text-[11px] text-muted-foreground max-sm:hidden"
+        >{path}</span
+      >
       {#if kind === "markdown"}
         <div class="flex rounded-md border bg-background p-0.5 shrink-0">
           <button

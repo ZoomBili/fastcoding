@@ -1,16 +1,16 @@
 {
   "name": "opencovibe",
-  "version": "0.3.12",
-  "description": "Browser-based UI for Claude Code and Codex",
+  "version": "0.4.0",
+  "description": "FastCoding — browser-based AI coding workbench for Claude Code and Codex (OpenCovibe fork)",
   "type": "module",
   "license": "Apache-2.0",
-  "homepage": "https://github.com/ZoomBili/OpenCovibe-web",
+  "homepage": "https://github.com/ZoomBili/fastcoding",
   "repository": {
     "type": "git",
-    "url": "https://github.com/ZoomBili/OpenCovibe-web.git"
+    "url": "https://github.com/ZoomBili/fastcoding.git"
   },
   "bugs": {
-    "url": "https://github.com/ZoomBili/OpenCovibe-web/issues"
+    "url": "https://github.com/ZoomBili/fastcoding/issues"
   },
   "engines": {
     "node": ">=20"

@@ -1,6 +1,6 @@
 [CmdletBinding()]
 param(
-    [string]$Repository = "ZoomBili/OpenCovibe-web",
+    [string]$Repository = "ZoomBili/fastcoding",
     [string]$Version = "",
     [string]$ZigPath = "",
     [string]$CargoPath = "",

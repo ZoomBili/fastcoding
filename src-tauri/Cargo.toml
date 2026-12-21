@@ -1,11 +1,10 @@
 [package]
 name = "opencovibe-server"
-version = "0.3.12"
+version = "0.4.0"
 edition = "2021"
-description = "Browser-based UI for Claude Code and Codex"
+description = "FastCoding — browser-based AI coding workbench for Claude Code and Codex (OpenCovibe fork)"
 license = "Apache-2.0"
-repository = "https://github.com/ZoomBili/OpenCovibe-web"
-homepage = "https://github.com/ZoomBili/OpenCovibe-web"
+repository = "https://github.com/ZoomBili/fastcoding"
 
 [lib]
 name = "opencovibe_server"

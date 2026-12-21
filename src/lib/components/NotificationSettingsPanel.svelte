@@ -15,9 +15,30 @@
     type DesktopNotificationState,
     type DesktopTestResult,
   } from "$lib/utils/desktop-notifications";
+  import {
+    isAlertSoundSupported,
+    loadAlertSoundSettings,
+    normalizeAlertSoundSettings,
+    playAlertPreview,
+    saveAlertSoundSettings,
+    type AlertSoundSettings,
+  } from "$lib/utils/notification-sound";
+  import {
+    HTTP_NOTIFICATION_PRESETS,
+    detectHttpPreset,
+    presetToHttpForm,
+    type HttpNotificationPreset,
+  } from "$lib/utils/notification-presets";
   import Card from "$lib/components/Card.svelte";
   import Button from "$lib/components/Button.svelte";
   import Input from "$lib/components/Input.svelte";
+
+  const SOUND_OPTIONS = [
+    { id: "chime", labelKey: "settings_notifications_soundChime" },
+    { id: "bell", labelKey: "settings_notifications_soundBell" },
+    { id: "pulse", labelKey: "settings_notifications_soundPulse" },
+    { id: "alert", labelKey: "settings_notifications_soundAlert" },
+  ] as const;
 
   let { onSaved }: { onSaved?: (settings: NotificationSettings) => void } = $props();
 
@@ -66,6 +87,30 @@
   );
   let desktopState = $state<DesktopNotificationState>(getState());
   let desktopTestResult = $state<DesktopTestResult | null>(null);
+  let soundDraft = $state<AlertSoundSettings>(
+    normalizeAlertSoundSettings(loadAlertSoundSettings()),
+  );
+  let soundSupported = $state(false);
+  let activePreset = $derived(detectHttpPreset(draft.http));
+
+  function updateSound(patch: Partial<AlertSoundSettings>) {
+    soundDraft = normalizeAlertSoundSettings({ ...soundDraft, ...patch });
+    saveAlertSoundSettings(soundDraft);
+  }
+
+  function toggleSound() {
+    soundSupported = isAlertSoundSupported();
+    updateSound({ enabled: !soundDraft.enabled });
+  }
+
+  function previewSound() {
+    playAlertPreview(soundDraft);
+  }
+
+  function applyPreset(preset: HttpNotificationPreset) {
+    draft.http = { ...draft.http, ...presetToHttpForm(preset) };
+    dbg("notifications", "applied HTTP preset", preset.id);
+  }
 
   function refreshDesktopState() {
     desktopState = getState();
@@ -126,6 +171,8 @@
 
   onMount(async () => {
     refreshDesktopState();
+    soundSupported = isAlertSoundSupported();
+    soundDraft = normalizeAlertSoundSettings(loadAlertSoundSettings());
     try {
       const settings = await api.getUserSettings();
       applyToForm(normalize(settings.notifications));
@@ -351,6 +398,97 @@
       {/if}
     </Card>
 
+    <!-- Alert sound (device-local, works on plain HTTP / mobile too) -->
+    <Card class="p-4 sm:p-6 space-y-4">
+      <div class="flex items-start justify-between gap-4">
+        <div>
+          <h2 class="text-sm font-semibold text-muted-foreground uppercase tracking-wider">
+            {t("settings_notifications_sound")}
+          </h2>
+          <p class="mt-1 text-xs text-muted-foreground">
+            {t("settings_notifications_soundDesc")}
+          </p>
+        </div>
+        <button
+          role="switch"
+          aria-checked={soundDraft.enabled}
+          aria-label={t("settings_notifications_soundEnable")}
+          disabled={!soundSupported}
+          class="relative mt-0.5 inline-flex h-6 w-11 shrink-0 items-center rounded-full transition-colors duration-200 {soundDraft.enabled
+            ? 'bg-primary'
+            : 'bg-neutral-700'} {soundSupported ? '' : 'cursor-not-allowed opacity-50'}"
+          onclick={toggleSound}
+        >
+          <span
+            class="inline-block h-4 w-4 transform rounded-full bg-white transition-transform {soundDraft.enabled
+              ? 'translate-x-6'
+              : 'translate-x-1'}"
+          ></span>
+        </button>
+      </div>
+
+      {#if !soundSupported}
+        <p class="text-xs text-amber-400">{t("settings_notifications_soundUnsupported")}</p>
+      {:else}
+        <div class="grid gap-4 sm:grid-cols-2">
+          <div>
+            <label class="mb-1.5 block text-sm font-medium" for="notif-sound-tone">
+              {t("settings_notifications_soundTone")}
+            </label>
+            <select
+              id="notif-sound-tone"
+              value={soundDraft.sound}
+              onchange={(e) =>
+                updateSound({ sound: e.currentTarget.value as AlertSoundSettings["sound"] })}
+              class="h-10 w-full rounded-md border border-input bg-background px-3 text-sm focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring sm:h-9"
+            >
+              {#each SOUND_OPTIONS as option (option.id)}
+                <option value={option.id}>{t(option.labelKey)}</option>
+              {/each}
+            </select>
+          </div>
+          <div>
+            <label class="mb-1.5 block text-sm font-medium" for="notif-sound-volume">
+              {t("settings_notifications_soundVolume")}: {soundDraft.volume}%
+            </label>
+            <input
+              id="notif-sound-volume"
+              type="range"
+              min="0"
+              max="100"
+              step="5"
+              value={soundDraft.volume}
+              oninput={(e) => updateSound({ volume: Number(e.currentTarget.value) })}
+              class="mt-2 w-full accent-primary"
+            />
+          </div>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-3">
+          <Button variant="outline" size="sm" onclick={previewSound}>
+            {t("settings_notifications_soundTest")}
+          </Button>
+          <label class="flex cursor-pointer items-center gap-2 text-xs text-muted-foreground">
+            <input
+              type="checkbox"
+              class="h-4 w-4 rounded border-input accent-primary"
+              checked={soundDraft.onlyWhenAway}
+              onchange={(e) => updateSound({ onlyWhenAway: e.currentTarget.checked })}
+            />
+            <span>{t("settings_notifications_soundOnlyAway")}</span>
+          </label>
+        </div>
+        <p class="text-[11px] leading-snug text-muted-foreground">
+          {t("settings_notifications_soundHint")}
+        </p>
+      {/if}
+      {#if !draft.enabled}
+        <p class="rounded-md bg-muted/60 px-3 py-2 text-xs text-muted-foreground">
+          {t("settings_notifications_soundNeedsMaster")}
+        </p>
+      {/if}
+    </Card>
+
     <!-- Master switch + events -->
     <Card class="p-4 sm:p-6 space-y-5">
       <div class="flex items-start justify-between gap-4">
@@ -572,6 +710,31 @@
       </div>
 
       <div class="{draft.http.enabled ? '' : 'opacity-60'} space-y-4">
+        <!-- Quick presets for popular push services -->
+        <div>
+          <div class="mb-1.5 flex flex-wrap items-center gap-1.5">
+            <span class="mr-1 text-xs text-muted-foreground">
+              {t("settings_notifications_presetLabel")}
+            </span>
+            {#each HTTP_NOTIFICATION_PRESETS as preset (preset.id)}
+              <button
+                type="button"
+                aria-pressed={activePreset?.id === preset.id}
+                class="rounded-full border px-2.5 py-1 text-[11px] transition-colors {activePreset?.id ===
+                preset.id
+                  ? 'border-primary bg-primary/15 text-foreground'
+                  : 'border-border text-muted-foreground hover:bg-accent hover:text-foreground'}"
+                onclick={() => applyPreset(preset)}
+              >
+                {t(preset.nameKey)}
+              </button>
+            {/each}
+          </div>
+          <p class="text-[11px] leading-snug text-muted-foreground">
+            {activePreset ? t(activePreset.hintKey) : t("settings_notifications_presetCustomHint")}
+          </p>
+        </div>
+
         <div class="grid gap-3 sm:grid-cols-[1fr_120px]">
           <div>
             <label class="mb-1.5 block text-sm font-medium" for="notif-http-url">

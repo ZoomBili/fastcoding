@@ -4,8 +4,8 @@ Welcome! We're glad you're interested in contributing to OpenCovibe. Whether it'
 
 ## Ways to Contribute
 
-- **Bug reports** — [Open a bug report](https://github.com/ZoomBili/OpenCovibe-web/issues/new?template=bug_report.yml)
-- **Feature requests** — [Open a feature request](https://github.com/ZoomBili/OpenCovibe-web/issues/new?template=feature_request.yml)
+- **Bug reports** — [Open a bug report](https://github.com/ZoomBili/fastcoding/issues/new?template=bug_report.yml)
+- **Feature requests** — [Open a feature request](https://github.com/ZoomBili/fastcoding/issues/new?template=feature_request.yml)
 - **Code** — Fix bugs or implement features via pull requests
 - **Translations** — Help translate the UI into more languages
 - **Documentation** — Improve README, guides, or inline docs
@@ -13,7 +13,7 @@ Welcome! We're glad you're interested in contributing to OpenCovibe. Whether it'
 ## Development Setup
 
 ```bash
-git clone https://github.com/ZoomBili/OpenCovibe-web.git
+git clone https://github.com/ZoomBili/fastcoding.git
 cd OpenCovibe-web
 npm install
 npm run dev

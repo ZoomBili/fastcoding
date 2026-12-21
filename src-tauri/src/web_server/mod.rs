@@ -105,6 +105,7 @@ pub async fn serve_from_env() -> Result<(), String> {
         effective_port,
         bind_addr: Arc::new(bind.clone()),
         allowed_origins,
+        auth_limiter: Arc::new(crate::web_server::auth::AuthRateLimiter::new()),
     };
 
     log::info!("OpenCovibe Web listening on http://{bind}:{port}");
@@ -118,10 +119,13 @@ pub async fn serve_from_env() -> Result<(), String> {
     crate::automation::scheduler::spawn(state.clone());
 
     let router = router::build_router(state.clone());
-    axum::serve(listener, router)
-        .with_graceful_shutdown(shutdown_signal(cancel_token))
-        .await
-        .map_err(|error| format!("web server error: {error}"))?;
+    axum::serve(
+        listener,
+        router.into_make_service_with_connect_info::<std::net::SocketAddr>(),
+    )
+    .with_graceful_shutdown(shutdown_signal(cancel_token))
+    .await
+    .map_err(|error| format!("web server error: {error}"))?;
 
     shutdown_sessions(&state).await;
     Ok(())
@@ -516,6 +520,7 @@ async fn spawn_server(
         effective_port: effective_port.clone(),
         bind_addr: Arc::new(bind.to_string()),
         allowed_origins,
+        auth_limiter: Arc::new(crate::web_server::auth::AuthRateLimiter::new()),
         ws_shutdown,
     };
 

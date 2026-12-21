@@ -639,7 +639,9 @@ async fn send_http(cfg: &HttpNotification, payload: &NotificationPayload) -> Res
             log::debug!("[notify] skipping invalid header name: {}", key);
             continue;
         };
-        let Ok(value) = reqwest::header::HeaderValue::from_str(header.value.as_str()) else {
+        // Header values support the same `{placeholder}` templates as body/URL.
+        let rendered_value = render_template(header.value.as_str(), payload, false);
+        let Ok(value) = reqwest::header::HeaderValue::from_str(rendered_value.as_str()) else {
             log::debug!("[notify] skipping invalid header value for: {}", key);
             continue;
         };
@@ -654,7 +656,7 @@ async fn send_http(cfg: &HttpNotification, payload: &NotificationPayload) -> Res
             .headers
             .iter()
             .find(|h| h.key.eq_ignore_ascii_case("content-type"))
-            .map(|h| h.value.to_ascii_lowercase());
+            .map(|h| render_template(h.value.as_str(), payload, false).to_ascii_lowercase());
         let is_json = content_type
             .as_deref()
             .map(|c| c.contains("json"))
@@ -1123,6 +1125,39 @@ mod tests {
         let err = send_test("http", &settings).await.expect_err("must reject");
         assert!(err.contains("not valid JSON"), "{err}");
         assert!(err.contains("inside quotes"), "{err}");
+    }
+
+    #[tokio::test]
+    async fn http_channel_renders_header_placeholders() {
+        let (addr, handle) = spawn_capture_server().await;
+        let mut settings = NotificationSettings {
+            language: "en".to_string(),
+            ..NotificationSettings::default()
+        };
+        settings.http.url = format!("http://{addr}/hook");
+        settings.http.headers = vec![
+            crate::models::NotificationHeader {
+                key: "Title".to_string(),
+                value: "{title}".to_string(),
+            },
+            crate::models::NotificationHeader {
+                key: "Content-Type".to_string(),
+                value: "text/plain; charset=utf-8".to_string(),
+            },
+        ];
+        settings.http.body_template = "{text_body}".to_string();
+
+        send_test("http", &settings).await.expect("send");
+        let request = handle.await.expect("server");
+        assert!(request.contains("title: OpenCovibe"), "{request}");
+        assert!(
+            request
+                .to_ascii_lowercase()
+                .contains("content-type: text/plain; charset=utf-8"),
+            "{request}"
+        );
+        let body = request.split("\r\n\r\n").nth(1).unwrap_or("");
+        assert!(body.contains("Task completed"), "{body}");
     }
 
     #[tokio::test]

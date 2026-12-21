@@ -11,6 +11,7 @@ import type { BusEvent, HookEvent } from "$lib/types";
 import type { SessionStore } from "./session-store.svelte";
 import { markAttention, clearAttention } from "./attention-store.svelte";
 import { notifyBusEvent } from "$lib/utils/desktop-notifications";
+import { notifyAlertSound } from "$lib/utils/notification-sound";
 import { getTransport } from "$lib/transport";
 
 // ── Handler interfaces (page-level DOM callbacks) ──
@@ -229,6 +230,9 @@ export class EventMiddleware {
       cwd: store?.run?.cwd,
       preview: this._notificationPreview(ev.run_id, store),
     });
+    // Alert sound is an independent device-local channel (works on plain HTTP
+    // LAN origins where the Notification API is unavailable).
+    notifyAlertSound(ev);
     if (!store) return;
 
     // Push to batch buffer

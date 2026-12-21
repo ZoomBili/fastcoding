@@ -15,7 +15,7 @@
 
 Report via GitHub's built-in private reporting:
 
-https://github.com/ZoomBili/OpenCovibe-web/security/advisories/new
+https://github.com/ZoomBili/fastcoding/security/advisories/new
 
 ## Scope
 

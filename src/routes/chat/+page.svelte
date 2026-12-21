@@ -3484,7 +3484,7 @@
     } else if (action === "open-feedback") {
       // Source-of-truth: matches package.json `bugs.url`. If the repo URL ever
       // changes, update both this constant AND package.json.
-      const url = "https://github.com/ZoomBili/OpenCovibe-web/issues";
+      const url = "https://github.com/ZoomBili/fastcoding/issues";
       dbg("chat", "open-feedback", { url });
       window.open(url, "_blank", "noopener,noreferrer");
       appendCommandOutput(t("feedback_opening"));
