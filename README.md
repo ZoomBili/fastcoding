@@ -136,6 +136,8 @@ curl -fsSL "https://raw.githubusercontent.com/${REPO}/main/scripts/install-serve
 
 安装器不会下载、登录、升级或删除 Claude Code/Codex，也不会修改 `~/.claude` 和 `~/.codex`。
 
+> 说明：一键安装脚本会从本仓库的 GitHub Release 下载 `opencovibe-server_v<版本>_linux_<架构>.tar.gz`。若仓库 Actions 不可用或尚未发布对应版本，请先使用下方「不使用 GitHub Actions 发布」或「手动构建」生成二进制并上传 Release；安装器本身不会安装或修改 Claude Code / Codex。
+
 默认访问地址为 `http://服务器IP:9476`。服务默认使用执行 `sudo` 前的用户，并把上面配置的workspace作为工作目录。
 
 ## 安装过程示例（注意其中的Token，后面登录需要用到）
