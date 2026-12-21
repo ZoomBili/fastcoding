@@ -85,10 +85,16 @@ function sdRoundRect(px, py, cx, cy, hw, hh, r) {
  * Color of one sample at normalized coords (u, v) in [0, 1].
  * Returns [r, g, b, a] in 0..255.
  */
-function sample(u, v, { fullBleed, glyphScale, template = false }) {
+function sample(u, v, { fullBleed, glyphScale, template = false, artScale = 1 }) {
+  // Scale the whole tile inside the canvas. macOS Big Sur+ app icons occupy
+  // an 824x824 rounded square inside a 1024x1024 canvas so they line up with
+  // the Dock/Finder grid; PWA icons keep artScale=1 (full bleed).
+  const au = (u - 0.5) / artScale + 0.5;
+  const av = (v - 0.5) / artScale + 0.5;
+
   // Glyph is laid out in a 0..1 box, then scaled around the center.
-  const gu = (u - 0.5) / glyphScale + 0.5;
-  const gv = (v - 0.5) / glyphScale + 0.5;
+  const gu = (au - 0.5) / glyphScale + 0.5;
+  const gv = (av - 0.5) / glyphScale + 0.5;
 
   // Chevron ">" built from two round-capped strokes.
   const stroke = 0.088;
@@ -111,11 +117,11 @@ function sample(u, v, { fullBleed, glyphScale, template = false }) {
   if (fullBleed) {
     bgInside = true;
   } else {
-    bgInside = sdRoundRect(u, v, 0.5, 0.5, 0.5, 0.5, 0.225) <= 0;
+    bgInside = sdRoundRect(au, av, 0.5, 0.5, 0.5, 0.5, 0.225) <= 0;
   }
   if (!bgInside) return [0, 0, 0, 0];
 
-  const t = clamp01(v);
+  const t = clamp01(av);
   let r = Math.round(lerp(25, 11, t));
   let g = Math.round(lerp(25, 11, t));
   let b = Math.round(lerp(27, 12, t));
@@ -183,8 +189,13 @@ const targets = [
   { file: "icon-maskable-512.png", size: 512, opts: { fullBleed: true, glyphScale: 0.82 } },
   { file: "apple-touch-icon.png", size: 180, opts: { fullBleed: true, glyphScale: 0.86 } },
   // 1024px source for the macOS .icns (512x512@2x). Uses the rounded tile
-  // with transparent corners so Dock/Finder match the attached icon-512.png.
-  { file: "icon-1024.png", size: 1024, opts: { fullBleed: false, glyphScale: 1 } },
+  // from icon-512.png with transparent corners, scaled to Apple's 824/1024
+  // icon-body grid so the Dock/Finder icon matches the size of other apps.
+  {
+    file: "icon-1024.png",
+    size: 1024,
+    opts: { fullBleed: false, glyphScale: 1, artScale: 824 / 1024 },
+  },
   // macOS menu-bar template icon (glyph-only alpha mask).
   { file: "tray-template.png", size: 64, opts: { fullBleed: false, glyphScale: 1.05, template: true } },
 ];
