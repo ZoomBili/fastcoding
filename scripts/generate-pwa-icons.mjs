@@ -177,6 +177,8 @@ const targets = [
   // Maskable icons need an opaque background; keep the glyph inside the safe zone.
   { file: "icon-maskable-512.png", size: 512, opts: { fullBleed: true, glyphScale: 0.82 } },
   { file: "apple-touch-icon.png", size: 180, opts: { fullBleed: true, glyphScale: 0.86 } },
+  // Source for the macOS .icns (512x512@2x).
+  { file: "icon-1024.png", size: 1024, opts: { fullBleed: true, glyphScale: 1 } },
 ];
 
 for (const target of targets) {

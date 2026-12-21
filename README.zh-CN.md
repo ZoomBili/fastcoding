@@ -42,6 +42,21 @@ FastCoding 是基于 [AnyiWang/OpenCovibe](https://github.com/AnyiWang/OpenCovib
 - 前端 1493 项测试、Rust 724 项测试全部通过；新增提示音、通知模板、PWA 与登录限流的专项测试。
 
 
+## macOS（Intel）DMG 应用
+
+仓库内置 macOS 菜单栏应用封装与 DMG 打包脚本（`scripts/build-macos-dmg.sh` + `scripts/macos/FastCoding.swift`），把 release 版 `opencovibe-server` 与本地启动器打包为 `FastCoding.app`：
+
+```bash
+bash scripts/build-macos-dmg.sh
+# 产物：dist-release/macos/FastCoding_0.4.0_macos_x86_64.dmg 及 .sha256
+```
+
+- 启动后驻留菜单栏并自动打开默认浏览器完成登录（`/login?token=...`），仅监听 `127.0.0.1`，默认端口 9476（占用时自动顺延 9477–9495）。
+- 访问令牌保存在 `~/.opencovibe/macos-gui-token`（0600），日志在 `~/.opencovibe/macos-gui.log`；退出应用会停止本地服务。
+- 菜单栏可重新打开浏览器、复制登录链接、打开数据目录 / 日志或退出。
+- 构建使用本机架构：Intel macOS 生成 `x86_64`，Apple Silicon 生成 `arm64`；需要 Xcode Command Line Tools（`swiftc`、`sips`、`iconutil`、`hdiutil`）与 Rust 工具链、Node.js 20+。
+- App 采用本地 ad-hoc 签名（未做 Apple 公证）。首次打开若提示无法验证开发者，请右键点击 `FastCoding.app` → 打开，或执行 `xattr -dr com.apple.quarantine /Applications/FastCoding.app`。
+
 ## 一键安装
 
 要求：
