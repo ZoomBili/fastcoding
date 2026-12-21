@@ -55,6 +55,31 @@ mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources" "$OUT_DIR"
 
 echo "[1/5] Building frontend + icons..."
 node scripts/generate-pwa-icons.mjs >/dev/null
+# Keep Tauri compile-time icons (window/tray/app bundle) in sync with the
+# rounded icon-512 artwork.
+TAURI_ICONS="$ROOT/src-tauri/icons"
+SRC_ICON="$ROOT/static/icons/icon-1024.png"
+sips -z 32 32 "$SRC_ICON" --out "$TAURI_ICONS/32x32.png" >/dev/null
+sips -z 64 64 "$SRC_ICON" --out "$TAURI_ICONS/64x64.png" >/dev/null
+sips -z 128 128 "$SRC_ICON" --out "$TAURI_ICONS/128x128.png" >/dev/null
+sips -z 256 256 "$SRC_ICON" --out "$TAURI_ICONS/128x128@2x.png" >/dev/null
+cp "$ROOT/static/icons/icon-512.png" "$TAURI_ICONS/icon.png"
+cp "$ROOT/static/icons/tray-template.png" "$TAURI_ICONS/tray-icon.png"
+ICONSET="$OUT_DIR/AppIcon.iconset"
+rm -rf "$ICONSET"
+mkdir -p "$ICONSET"
+sips -z 16 16 "$SRC_ICON" --out "$ICONSET/icon_16x16.png" >/dev/null
+sips -z 32 32 "$SRC_ICON" --out "$ICONSET/icon_16x16@2x.png" >/dev/null
+sips -z 32 32 "$SRC_ICON" --out "$ICONSET/icon_32x32.png" >/dev/null
+sips -z 64 64 "$SRC_ICON" --out "$ICONSET/icon_32x32@2x.png" >/dev/null
+sips -z 128 128 "$SRC_ICON" --out "$ICONSET/icon_128x128.png" >/dev/null
+sips -z 256 256 "$SRC_ICON" --out "$ICONSET/icon_128x128@2x.png" >/dev/null
+sips -z 256 256 "$SRC_ICON" --out "$ICONSET/icon_256x256.png" >/dev/null
+sips -z 512 512 "$SRC_ICON" --out "$ICONSET/icon_256x256@2x.png" >/dev/null
+sips -z 512 512 "$SRC_ICON" --out "$ICONSET/icon_512x512.png" >/dev/null
+cp "$SRC_ICON" "$ICONSET/icon_512x512@2x.png"
+iconutil -c icns "$ICONSET" -o "$TAURI_ICONS/icon.icns"
+rm -rf "$ICONSET"
 npm run build >/dev/null
 
 echo "[2/5] Building Tauri desktop app (release, $RUST_TARGET)..."

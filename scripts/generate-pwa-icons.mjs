@@ -85,7 +85,27 @@ function sdRoundRect(px, py, cx, cy, hw, hh, r) {
  * Color of one sample at normalized coords (u, v) in [0, 1].
  * Returns [r, g, b, a] in 0..255.
  */
-function sample(u, v, { fullBleed, glyphScale }) {
+function sample(u, v, { fullBleed, glyphScale, template = false }) {
+  // Glyph is laid out in a 0..1 box, then scaled around the center.
+  const gu = (u - 0.5) / glyphScale + 0.5;
+  const gv = (v - 0.5) / glyphScale + 0.5;
+
+  // Chevron ">" built from two round-capped strokes.
+  const stroke = 0.088;
+  const chevron = Math.min(
+    distToSegment(gu, gv, 0.29, 0.275, 0.535, 0.5),
+    distToSegment(gu, gv, 0.535, 0.5, 0.29, 0.725),
+  ) - stroke / 2;
+
+  // Underscore cursor "_"
+  const cursor = sdRoundRect(gu, gv, 0.67, 0.702, 0.105, 0.041, 0.041);
+  const glyphDist = Math.min(chevron, cursor);
+
+  // macOS menu-bar template icon: alpha mask only.
+  if (template) {
+    return glyphDist <= 0 ? [0, 0, 0, 255] : [0, 0, 0, 0];
+  }
+
   // Tile background
   let bgInside;
   if (fullBleed) {
@@ -101,21 +121,6 @@ function sample(u, v, { fullBleed, glyphScale }) {
   let b = Math.round(lerp(27, 12, t));
   const a = 255;
 
-  // Glyph is laid out in a 0..1 box, then scaled around the center.
-  const gu = (u - 0.5) / glyphScale + 0.5;
-  const gv = (v - 0.5) / glyphScale + 0.5;
-
-  // Chevron ">" built from two round-capped strokes.
-  const stroke = 0.088;
-  const chevron = Math.min(
-    distToSegment(gu, gv, 0.29, 0.275, 0.535, 0.5),
-    distToSegment(gu, gv, 0.535, 0.5, 0.29, 0.725),
-  ) - stroke / 2;
-
-  // Underscore cursor "_"
-  const cursor = sdRoundRect(gu, gv, 0.67, 0.702, 0.105, 0.041, 0.041);
-
-  const glyphDist = Math.min(chevron, cursor);
   if (glyphDist <= 0) {
     // Amber gradient, slightly brighter at the top.
     const gt = clamp01((gv - 0.25) / 0.5);
@@ -177,8 +182,11 @@ const targets = [
   // Maskable icons need an opaque background; keep the glyph inside the safe zone.
   { file: "icon-maskable-512.png", size: 512, opts: { fullBleed: true, glyphScale: 0.82 } },
   { file: "apple-touch-icon.png", size: 180, opts: { fullBleed: true, glyphScale: 0.86 } },
-  // Source for the macOS .icns (512x512@2x).
-  { file: "icon-1024.png", size: 1024, opts: { fullBleed: true, glyphScale: 1 } },
+  // 1024px source for the macOS .icns (512x512@2x). Uses the rounded tile
+  // with transparent corners so Dock/Finder match the attached icon-512.png.
+  { file: "icon-1024.png", size: 1024, opts: { fullBleed: false, glyphScale: 1 } },
+  // macOS menu-bar template icon (glyph-only alpha mask).
+  { file: "tray-template.png", size: 64, opts: { fullBleed: false, glyphScale: 1.05, template: true } },
 ];
 
 for (const target of targets) {

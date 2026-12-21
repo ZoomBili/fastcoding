@@ -190,32 +190,34 @@ fn main() {
             let handle = app.handle().clone();
 
             // Tray: left click shows the window, menu has Show / Quit.
-            if let Some(icon) = app.default_window_icon().cloned() {
-                let show_item =
-                    MenuItem::with_id(app, "tray-show", "Show FastCoding", true, None::<&str>)?;
-                let quit_item =
-                    MenuItem::with_id(app, "tray-quit", "Quit FastCoding", true, None::<&str>)?;
-                let tray_menu = Menu::with_items(app, &[&show_item, &quit_item])?;
-                TrayIconBuilder::new()
-                    .icon(icon)
-                    .menu(&tray_menu)
-                    .on_menu_event(|app, event| match event.id.as_ref() {
-                        "tray-show" => show_main_window(app),
-                        "tray-quit" => app.exit(0),
-                        _ => {}
-                    })
-                    .on_tray_icon_event(|tray, event| {
-                        if let TrayIconEvent::Click {
-                            button: MouseButton::Left,
-                            button_state: MouseButtonState::Up,
-                            ..
-                        } = event
-                        {
-                            show_main_window(tray.app_handle());
-                        }
-                    })
-                    .build(app)?;
-            }
+            // Uses the glyph-only template PNG so macOS tints it automatically.
+            let tray_icon =
+                tauri::image::Image::from_bytes(include_bytes!("../icons/tray-icon.png"))
+                    .expect("failed to load tray icon");
+            let show_item =
+                MenuItem::with_id(app, "tray-show", "Show FastCoding", true, None::<&str>)?;
+            let quit_item =
+                MenuItem::with_id(app, "tray-quit", "Quit FastCoding", true, None::<&str>)?;
+            let tray_menu = Menu::with_items(app, &[&show_item, &quit_item])?;
+            TrayIconBuilder::new()
+                .icon_templated(tray_icon)
+                .menu(&tray_menu)
+                .on_menu_event(|app, event| match event.id.as_ref() {
+                    "tray-show" => show_main_window(app),
+                    "tray-quit" => app.exit(0),
+                    _ => {}
+                })
+                .on_tray_icon_event(|tray, event| {
+                    if let TrayIconEvent::Click {
+                        button: MouseButton::Left,
+                        button_state: MouseButtonState::Up,
+                        ..
+                    } = event
+                    {
+                        show_main_window(tray.app_handle());
+                    }
+                })
+                .build(app)?;
 
             // Create the window once the embedded server answers on loopback.
             tauri::async_runtime::spawn(async move {
