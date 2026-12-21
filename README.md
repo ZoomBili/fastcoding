@@ -110,20 +110,22 @@ FastCoding 是基于 [AnyiWang/OpenCovibe](https://github.com/AnyiWang/OpenCovib
 - ~~飞牛应用~~（已提供 FPK，见 `fnos/`）
 
 
-## macOS（Intel）DMG 应用
+## macOS 桌面版（Intel）DMG 应用
 
-仓库内置 macOS 菜单栏应用封装与 DMG 打包脚本（`scripts/build-macos-dmg.sh` + `scripts/macos/FastCoding.swift`），把 release 版 `opencovibe-server` 与本地启动器打包为 `FastCoding.app`：
+仓库内置原生桌面应用（Tauri v2 + WKWebView）打包脚本：将服务端与前端嵌入 `FastCoding.app` 并打包为 DMG，启动后直接显示原生桌面窗口，不再打开浏览器标签页。
 
 ```bash
 bash scripts/build-macos-dmg.sh
 # 产物：dist-release/macos/FastCoding_0.4.0_macos_x86_64.dmg 及 .sha256
 ```
 
-- 启动后驻留菜单栏并自动打开默认浏览器完成登录（`/login?token=...`），仅监听 `127.0.0.1`，默认端口 9476（占用时自动顺延 9477–9495）。
-- 访问令牌保存在 `~/.opencovibe/macos-gui-token`（0600），日志在 `~/.opencovibe/macos-gui.log`；退出应用会停止本地服务。
-- 菜单栏可重新打开浏览器、复制登录链接、打开数据目录 / 日志或退出。
-- 构建使用本机架构：Intel macOS 生成 `x86_64`，Apple Silicon 生成 `arm64`；需要 Xcode Command Line Tools（`swiftc`、`sips`、`iconutil`、`hdiutil`）与 Rust 工具链、Node.js 20+。
+- 原生桌面窗口，内置服务仅监听 `127.0.0.1`，默认端口 9476（占用时自动顺延 9477–9495）。
+- 系统菜单（应用 / 编辑 / 视图 / 窗口）与系统托盘（显示窗口、退出）；视图菜单支持刷新和在浏览器中打开。
+- 数据、会话与配置保存在 `~/.opencovibe`（与 OpenCovibe / Web 版共用）；桌面访问令牌在 `~/.opencovibe/desktop-token`（0600，首次启动自动生成）。
+- 关闭主窗口或 Cmd+Q 会退出应用并停止本地服务。
+- 构建使用本机架构：Intel macOS 生成 `x86_64`，Apple Silicon 生成 `arm64`；需要 Rust 工具链、Node.js 20+ 与 Xcode Command Line Tools。
 - App 采用本地 ad-hoc 签名（未做 Apple 公证）。首次打开若提示无法验证开发者，请右键点击 `FastCoding.app` → 打开，或执行 `xattr -dr com.apple.quarantine /Applications/FastCoding.app`。
+- 需要本机已安装并登录 Claude Code 或 Codex CLI。
 
 ## 一键安装
 

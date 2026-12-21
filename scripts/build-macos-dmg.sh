@@ -1,10 +1,9 @@
 #!/usr/bin/env bash
 #
-# Build a self-contained macOS .app + DMG for FastCoding.
+# Build the FastCoding native macOS desktop app (Tauri v2) and package it as a DMG.
 #
-# The app bundles the release opencovibe-server binary and a native Swift
-# menu-bar launcher. Works on Intel x86_64 (requested target); on Apple Silicon
-# it builds the matching arm64 bundle instead.
+# The app bundles the FastCoding server in-process and opens the UI in a native
+# WKWebView window (plus a menu bar / system tray), not in the default browser.
 #
 # Usage:
 #   bash scripts/build-macos-dmg.sh
@@ -27,12 +26,10 @@ case "$HOST_ARCH" in
   x86_64)
     RUST_TARGET="x86_64-apple-darwin"
     MAC_ARCH="x86_64"
-    SWIFT_TARGET="x86_64-apple-macos12.0"
     ;;
   arm64)
     RUST_TARGET="aarch64-apple-darwin"
     MAC_ARCH="arm64"
-    SWIFT_TARGET="arm64-apple-macos12.0"
     ;;
   *)
     echo "Unsupported macOS architecture: $HOST_ARCH" >&2
@@ -40,7 +37,7 @@ case "$HOST_ARCH" in
     ;;
 esac
 
-for tool in npm node cargo swiftc hdiutil iconutil sips codesign; do
+for tool in npm node cargo hdiutil iconutil sips codesign; do
   if ! command -v "$tool" >/dev/null 2>&1; then
     echo "Missing required tool: $tool" >&2
     exit 1
@@ -56,26 +53,20 @@ DMG_PATH="$OUT_DIR/$DMG_NAME"
 rm -rf "$STAGING" "$DMG_PATH" "$DMG_PATH.sha256"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources" "$OUT_DIR"
 
-echo "[1/7] Building frontend + icons..."
+echo "[1/5] Building frontend + icons..."
 node scripts/generate-pwa-icons.mjs >/dev/null
 npm run build >/dev/null
 
-echo "[2/7] Building Rust server (release, $RUST_TARGET)..."
-cargo build --release --locked --manifest-path src-tauri/Cargo.toml --target "$RUST_TARGET"
-SERVER_BIN="$ROOT/src-tauri/target/$RUST_TARGET/release/opencovibe-server"
-if [[ ! -x "$SERVER_BIN" ]]; then
-  echo "Server binary not found at $SERVER_BIN" >&2
+echo "[2/5] Building Tauri desktop app (release, $RUST_TARGET)..."
+cargo build --release --locked --manifest-path src-tauri/Cargo.toml --bin "$APP_NAME" --target "$RUST_TARGET"
+APP_BIN="$ROOT/src-tauri/target/$RUST_TARGET/release/$APP_NAME"
+if [[ ! -x "$APP_BIN" ]]; then
+  echo "Desktop binary not found at $APP_BIN" >&2
   exit 1
 fi
-install -m 0755 "$SERVER_BIN" "$APP/Contents/MacOS/opencovibe-server"
+install -m 0755 "$APP_BIN" "$APP/Contents/MacOS/$APP_NAME"
 
-echo "[3/7] Compiling menu-bar launcher..."
-swiftc -O -swift-version 5 -target "$SWIFT_TARGET" \
-  -framework AppKit -framework Security \
-  -o "$APP/Contents/MacOS/$APP_NAME" "$ROOT/scripts/macos/FastCoding.swift"
-chmod +x "$APP/Contents/MacOS/$APP_NAME"
-
-echo "[4/7] Writing Info.plist..."
+echo "[3/5] Writing Info.plist + resources..."
 cat > "$APP/Contents/Info.plist" <<PLIST
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
@@ -105,8 +96,15 @@ cat > "$APP/Contents/Info.plist" <<PLIST
   <string>public.app-category.developer-tools</string>
   <key>LSMinimumSystemVersion</key>
   <string>12.0</string>
-  <key>LSUIElement</key>
+  <key>LSMultipleInstancesProhibited</key>
   <true/>
+  <key>NSAppTransportSecurity</key>
+  <dict>
+    <key>NSAllowsArbitraryLoadsInWebContent</key>
+    <true/>
+    <key>NSAllowsLocalNetworking</key>
+    <true/>
+  </dict>
   <key>NSHighResolutionCapable</key>
   <true/>
   <key>NSHumanReadableCopyright</key>
@@ -116,38 +114,19 @@ cat > "$APP/Contents/Info.plist" <<PLIST
 </dict>
 </plist>
 PLIST
-
-echo "[5/7] Building app icon..."
-ICONSET="$OUT_DIR/AppIcon.iconset"
-rm -rf "$ICONSET"
-mkdir -p "$ICONSET"
-SRC_ICON="$ROOT/static/icons/icon-1024.png"
-resize_icon() {
-  sips -z "$1" "$1" "$SRC_ICON" --out "$ICONSET/$2" >/dev/null
-}
-resize_icon 16 icon_16x16.png
-resize_icon 32 icon_16x16@2x.png
-resize_icon 32 icon_32x32.png
-resize_icon 64 icon_32x32@2x.png
-resize_icon 128 icon_128x128.png
-resize_icon 256 icon_128x128@2x.png
-resize_icon 256 icon_256x256.png
-resize_icon 512 icon_256x256@2x.png
-resize_icon 512 icon_512x512.png
-cp "$SRC_ICON" "$ICONSET/icon_512x512@2x.png"
-iconutil -c icns "$ICONSET" -o "$APP/Contents/Resources/AppIcon.icns"
-rm -rf "$ICONSET"
+cp "$ROOT/src-tauri/icons/icon.icns" "$APP/Contents/Resources/AppIcon.icns"
 cp "$ROOT/LICENSE" "$ROOT/NOTICE" "$APP/Contents/Resources/"
+printf 'APPL????' > "$APP/Contents/PkgInfo"
 
-echo "[6/7] Signing (ad-hoc)..."
+echo "[4/5] Signing (ad-hoc)..."
 codesign --force --deep --sign - --timestamp=none "$APP" >/dev/null
 codesign --verify --deep --strict "$APP"
 
-echo "[7/7] Creating DMG..."
+echo "[5/5] Creating DMG..."
 ln -sfn /Applications "$STAGING/Applications"
 cat > "$STAGING/使用说明.txt" <<'TXT'
-FastCoding (OpenCovibe 二次开发版) — macOS 使用说明
-====================================================
+FastCoding (OpenCovibe 二次开发版) — macOS 桌面版使用说明
+==========================================================
 
 安装
 1. 将 FastCoding.app 拖入右侧 Applications 文件夹。
@@ -155,14 +134,17 @@ FastCoding (OpenCovibe 二次开发版) — macOS 使用说明
    - 在“应用程序”中右键点击 FastCoding → 选择“打开” → 再次点击“打开”；或执行：
      xattr -dr com.apple.quarantine /Applications/FastCoding.app
 
-使用
-- 启动后应用驻留在菜单栏（终端图标），并自动在默认浏览器打开已登录页面。
-- 点击菜单栏图标可：重新打开浏览器、复制登录链接、打开数据目录 / 运行日志、退出应用。
-- 本地服务仅监听 127.0.0.1；默认端口 9476，被占用时自动顺延到 9477–9495。
-- 数据、会话与配置保存在 ~/.opencovibe；访问令牌保存在 ~/.opencovibe/macos-gui-token（权限 600）。
-- 运行日志：~/.opencovibe/macos-gui.log
+桌面版特性
+- 原生桌面窗口（Tauri / WKWebView），不依赖浏览器标签页；窗口内直接使用完整功能。
+- 菜单栏应用菜单 / 编辑 / 视图 / 窗口菜单；视图菜单支持刷新和在浏览器中打开。
+- 菜单栏右上角终端图标（系统托盘）：显示窗口、退出 FastCoding。
+- 内置服务仅监听 127.0.0.1；默认端口 9476，被占用时自动顺延到 9477–9495。
+- 关闭主窗口或按 Cmd+Q 会退出应用并停止本地服务。
+
+数据与配置
+- 数据、会话与配置保存在 ~/.opencovibe（与 OpenCovibe / Web 版共用）。
+- 桌面访问令牌：~/.opencovibe/desktop-token（权限 600，首次启动自动生成）。
 - 需要本机已安装并登录 Claude Code 或 Codex CLI（应用会从登录 Shell 的 PATH 中自动查找）。
-- 退出应用会自动停止本地服务；直接关闭浏览器标签页不会停止服务。
 
 说明
 - 本应用基于 AnyiWang/OpenCovibe 与 ZoomBili/OpenCovibe-web 二次开发，遵循 Apache-2.0 许可证。
