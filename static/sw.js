@@ -10,7 +10,7 @@
  * Bump CACHE_VERSION alongside package.json when shipping a new build.
  */
 const CACHE_PREFIX = "opencovibe-";
-const CACHE_VERSION = "v0.4.0";
+const CACHE_VERSION = "v0.4.1";
 const CACHE_NAME = `${CACHE_PREFIX}shell-${CACHE_VERSION}`;
 
 const PRECACHE_URLS = [

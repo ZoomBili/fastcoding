@@ -1,6 +1,6 @@
 [package]
 name = "opencovibe-server"
-version = "0.4.0"
+version = "0.4.1"
 edition = "2021"
 description = "FastCoding — browser-based AI coding workbench for Claude Code and Codex (OpenCovibe fork)"
 license = "Apache-2.0"

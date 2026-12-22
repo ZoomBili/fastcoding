@@ -7,7 +7,7 @@ FastCoding 是基于 [AnyiWang/OpenCovibe](https://github.com/AnyiWang/OpenCovib
 
 现在同时支持桌面和手机浏览器访问，手机端会自动切换为紧凑布局与抽屉式导航。
 
-## 261222更新：同步 OpenCovibe-web v0.3.13–v0.3.16 优化
+## 261222更新：FastCoding v0.4.1（同步 OpenCovibe-web v0.3.13–v0.3.16 优化）
 
 - **会话统计行**：输入框下方新增一行统计，展示 `x 轮 x 步 · x tok/s · xM tok · 缓存命中 x% · 上下文 x%`，样式对齐 DeepSeek Harness；数据来自事件日志折叠（step_start/step_end、usage、工具耗时），主会话与子代理分开统计。
 - **点击查看详情**：活动、用量、上下文均为可点击的 pill/圆环；点击后分别在弹层中查看模型耗时、工具耗时、首 token 延迟、生成速度，以及精确 token 明细（缓存命中、输入、缓存读取/写入、输出）和上下文已用/窗口进度。空会话不显示，缺项自动省略。
@@ -124,7 +124,7 @@ FastCoding 是基于 [AnyiWang/OpenCovibe](https://github.com/AnyiWang/OpenCovib
 
 ```bash
 bash scripts/build-macos-dmg.sh
-# 产物：dist-release/macos/FastCoding_0.4.0_macos_x86_64.dmg 及 .sha256
+# 产物：dist-release/macos/FastCoding_0.4.1_macos_x86_64.dmg 及 .sha256
 ```
 
 - 原生桌面窗口，内置服务仅监听 `127.0.0.1`，默认端口 9476（占用时自动顺延 9477–9495）。
