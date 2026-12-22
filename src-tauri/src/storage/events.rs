@@ -12,6 +12,8 @@ pub const REPLAY_TYPES: &[&str] = &[
     "message_delta",
     "thinking_delta",
     "tool_input_delta",
+    "step_start",
+    "step_end",
     "message_complete",
     "user_message",
     "tool_start",

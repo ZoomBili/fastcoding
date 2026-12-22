@@ -1007,6 +1007,13 @@ export interface SessionInfoData {
   cliUpdateAvailable?: string;
 }
 
+export interface StepUsage {
+  input_tokens: number;
+  output_tokens: number;
+  cache_read_tokens: number;
+  cache_write_tokens: number;
+}
+
 export type BusEvent =
   | {
       type: "session_init";
@@ -1041,6 +1048,23 @@ export type BusEvent =
       data: Record<string, unknown>;
     }
   | { type: "message_delta"; run_id: string; text: string; parent_tool_use_id?: string }
+  | {
+      type: "step_start";
+      run_id: string;
+      turn_index?: number;
+      step_index?: number;
+      parent_tool_use_id?: string;
+      message_id?: string;
+    }
+  | {
+      type: "step_end";
+      run_id: string;
+      turn_index?: number;
+      step_index?: number;
+      parent_tool_use_id?: string;
+      usage?: StepUsage;
+      stop_reason?: string;
+    }
   | {
       type: "message_complete";
       run_id: string;
@@ -1100,6 +1124,10 @@ export type BusEvent =
       web_fetch_requests?: number;
       cache_creation_5m?: number;
       cache_creation_1h?: number;
+      /** Context window reported with usage (Codex modelContextWindow). */
+      context_window?: number;
+      /** Last-request prompt pressure (Codex last.inputTokens). */
+      pressure_tokens?: number;
     }
   | { type: "raw"; run_id: string; source: string; data: Record<string, unknown> }
   | { type: "thinking_delta"; run_id: string; text: string; parent_tool_use_id?: string }

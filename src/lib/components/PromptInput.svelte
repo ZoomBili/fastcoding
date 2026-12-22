@@ -65,6 +65,8 @@
   import { uuid } from "$lib/utils/uuid";
   import type { ClipboardFileInfo } from "$lib/api";
   import type { PromptInputSnapshot } from "$lib/types";
+  import type { SessionStatsState } from "$lib/utils/session-stats";
+  import SessionStatsLine from "./SessionStatsLine.svelte";
   import {
     type HistoryState,
     type HistoryAction,
@@ -125,6 +127,7 @@
     runId = "",
     initialDraft,
     onDraftChange,
+    sessionStats = null,
   }: {
     agent?: string;
     disabled?: boolean;
@@ -183,6 +186,7 @@
     /** Fired whenever the draft (text/attachments/paste blocks/path refs) changes, so the
      *  parent can persist it keyed by run. */
     onDraftChange?: (snapshot: PromptInputSnapshot) => void;
+    sessionStats?: SessionStatsState | null;
   } = $props();
 
   // ── BTW mode (side question) ──
@@ -2594,6 +2598,8 @@
       </div>
     </div>
   </div>
+
+  <SessionStatsLine stats={sessionStats} />
 
   {#if modeDropdownOpen}
     <div

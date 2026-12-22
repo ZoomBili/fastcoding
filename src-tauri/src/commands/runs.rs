@@ -57,6 +57,27 @@ pub fn get_run(id: String) -> Result<TaskRun, String> {
     Ok(meta.to_task_run(last_ts, Some(msg_count), last_preview))
 }
 
+/// A configured Codex provider is the source of truth for new runs. The UI can still send a
+/// stale model from a previous run, but the adapter will replace it with this pinned provider
+/// model at spawn time; store the same model in RunMeta so the status bar cannot show the stale
+/// value after launch.
+fn resolve_run_model(
+    agent: &str,
+    model: Option<String>,
+    provider_model: Option<String>,
+) -> Option<String> {
+    if agent != "codex" {
+        return model;
+    }
+
+    provider_model
+        .and_then(|value| {
+            let value = value.trim();
+            (!value.is_empty()).then(|| value.to_string())
+        })
+        .or(model)
+}
+
 pub fn start_run(
     prompt: String,
     cwd: String,
@@ -76,6 +97,17 @@ pub fn start_run(
         prompt.len(),
         cwd
     );
+
+    // The provider pin also wins in adapter::build_adapter_settings. Normalize RunMeta to
+    // that same value; otherwise the UI's run.model takes precedence over its active provider.
+    let provider_model = if agent == "codex" {
+        storage::settings::get_user_settings()
+            .codex_provider
+            .map(|provider| provider.model)
+    } else {
+        None
+    };
+    let model = resolve_run_model(&agent, model, provider_model);
 
     // Resolve execution_path: explicit (must be valid) > agent-based default
     let path: ExecutionPath = match execution_path {
@@ -300,4 +332,41 @@ pub fn list_prompt_favorites() -> Result<Vec<PromptFavorite>, String> {
 
 pub fn list_prompt_tags() -> Result<Vec<String>, String> {
     Ok(storage::favorites::list_all_tags())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::resolve_run_model;
+
+    #[test]
+    fn codex_provider_pin_overrides_stale_run_model() {
+        assert_eq!(
+            resolve_run_model(
+                "codex",
+                Some("opencode-go/glm-5.3".into()),
+                Some("xingchiapi/gpt-6.1-sol".into()),
+            ),
+            Some("xingchiapi/gpt-6.1-sol".into()),
+        );
+    }
+
+    #[test]
+    fn empty_codex_provider_model_keeps_selected_model() {
+        assert_eq!(
+            resolve_run_model("codex", Some("gpt-5".into()), Some("  ".into())),
+            Some("gpt-5".into()),
+        );
+    }
+
+    #[test]
+    fn provider_pin_does_not_override_other_agents() {
+        assert_eq!(
+            resolve_run_model(
+                "claude",
+                Some("sonnet".into()),
+                Some("xingchiapi/gpt-6.1-sol".into()),
+            ),
+            Some("sonnet".into()),
+        );
+    }
 }

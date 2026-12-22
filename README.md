@@ -7,6 +7,14 @@ FastCoding 是基于 [AnyiWang/OpenCovibe](https://github.com/AnyiWang/OpenCovib
 
 现在同时支持桌面和手机浏览器访问，手机端会自动切换为紧凑布局与抽屉式导航。
 
+## 261222更新：同步 OpenCovibe-web v0.3.13–v0.3.16 优化
+
+- **会话统计行**：输入框下方新增一行统计，展示 `x 轮 x 步 · x tok/s · xM tok · 缓存命中 x% · 上下文 x%`，样式对齐 DeepSeek Harness；数据来自事件日志折叠（step_start/step_end、usage、工具耗时），主会话与子代理分开统计。
+- **点击查看详情**：活动、用量、上下文均为可点击的 pill/圆环；点击后分别在弹层中查看模型耗时、工具耗时、首 token 延迟、生成速度，以及精确 token 明细（缓存命中、输入、缓存读取/写入、输出）和上下文已用/窗口进度。空会话不显示，缺项自动省略。
+- **自动上下文压缩**：采用 dsh 的阈值策略（`min(W×0.8, W−O−65536)`，`W` 为模型上下文窗口、`O` 为输出预留），在下次普通对话派发前检查上下文压力；超过阈值时自动触发压缩（Claude 使用 `/compact`，Codex 使用 `thread/compact/start`），隐藏执行并在压缩完成后自动继续发送原消息。同一压力样本只尝试一次，保留 CLI 原生自动压缩作为回合内溢出兜底，并带 10 分钟超时保护。
+- **Codex 上下文感知与模型选择显示修复**：解析 `thread/tokenUsage/updated` 的最近一次请求输入与 `modelContextWindow`，使 Codex 也能显示上下文占比并参与自动压缩判定；新建或切换 Codex 对话模型时同步更新会话模型显示，避免选择器回退到旧模型。
+- 保留 FastCoding v0.4.0 全部增强（提示音、PWA、通知模板、登录与安全加固、断线重连提示、macOS 桌面版等）。
+
 ## 261221更新：FastCoding v0.4.0（二次开发增强）
 
 在 OpenCovibe / OpenCovibe-web 既有能力（纯 Web 服务端、移动端适配、浏览器桌面通知、企微/自定义 HTTP 推送、定时 Skill 自动化、供应商模型自动获取与思考深度等）之上，本次二次开发新增：

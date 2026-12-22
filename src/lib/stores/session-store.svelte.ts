@@ -47,6 +47,12 @@ import {
   pickCronId,
   extractOutputText,
 } from "$lib/utils/tool-rendering";
+import {
+  applySessionStatsEvent,
+  createSessionStatsState,
+  isSessionStatsState,
+  type SessionStatsState,
+} from "$lib/utils/session-stats";
 
 // ── CLI permission mode normalization ──
 // CLI may return different names for the same mode across versions.
@@ -163,6 +169,8 @@ interface ReduceCtx {
    *  creation; only committed in _commitReduceCtx. Keeps async replay
    *  stale-safe (mid-batch abort doesn't pollute live store). */
   scheduledTasks: ScheduledTask[];
+  /** dsh-style session statistics folded from replayed/live events. */
+  stats: SessionStatsState;
 }
 
 // ── Helpers ──
@@ -291,6 +299,8 @@ export class SessionStore {
     cost: 0,
   });
   model: string = $state("");
+  /** dsh-style stats folded from the durable event log (separate from legacy usage fields). */
+  stats: SessionStatsState = $state(createSessionStatsState());
   error: string = $state("");
   agent: string = $state("claude");
   authMode: string = $state("cli");
@@ -1307,6 +1317,7 @@ export class SessionStore {
       toolTlIndex: batchTlIndex,
       toolHeIndex: batchHeIndex,
       scheduledTasks: [...this.scheduledTasks],
+      stats: this.stats,
     };
   }
 
@@ -1356,6 +1367,7 @@ export class SessionStore {
     this._toolTlIndex = ctx.toolTlIndex;
     this._toolHeIndex = ctx.toolHeIndex;
     this.scheduledTasks = ctx.scheduledTasks;
+    this.stats = ctx.stats;
     if (!replayOnly) {
       this._setPhase(ctx.phase);
       this.error = ctx.error;
@@ -1559,6 +1571,7 @@ export class SessionStore {
     this.numTurns = 0;
     this.durationMs = 0;
     this.turnUsages = [];
+    this.stats = createSessionStatsState();
     this.contextHwTokens = 0;
     this.contextHwWindow = 0;
     this.lastReqContextTokens = 0;
@@ -1699,6 +1712,7 @@ export class SessionStore {
       rateLimitResetsAt: this.rateLimitResetsAt,
       thinkingStartMs: this.thinkingStartMs,
       thinkingEndMs: this.thinkingEndMs,
+      sessionStats: this.stats,
       _lastProcessedSeq: this._lastProcessedSeq,
     };
     return JSON.stringify(obj);
@@ -1795,6 +1809,9 @@ export class SessionStore {
           })
         : [];
       this._lastProcessedSeq = (obj._lastProcessedSeq as number) ?? 0;
+      this.stats = isSessionStatsState(obj.sessionStats)
+        ? obj.sessionStats
+        : createSessionStatsState();
 
       // Rebuild runtime tool indexes from restored state
       this._toolTlIndex.clear();
@@ -3026,6 +3043,14 @@ export class SessionStore {
     const getHe = () => (ctx ? ctx.he : this.tools);
     const getSeenMsg = () => (ctx ? ctx.seenMessageIds : this._seenMessageIds);
     const getSeenTool = () => (ctx ? ctx.seenToolIds : this._seenToolIds);
+
+    const nextStats = applySessionStatsEvent(
+      ctx ? ctx.stats : this.stats,
+      ev,
+      this.run?.agent ?? this.agent,
+    );
+    if (ctx) ctx.stats = nextStats;
+    else this.stats = nextStats;
 
     switch (ev.type) {
       case "session_init":
@@ -4467,6 +4492,11 @@ export class SessionStore {
         this.turnDiff = ev.diff;
         break;
       }
+
+      // Step lifecycle events only feed the dsh-style stats fold at the top of _reduce.
+      case "step_start":
+      case "step_end":
+        break;
 
       default:
         this.unknownEventCount++;

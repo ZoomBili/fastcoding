@@ -1254,6 +1254,15 @@ pub enum RalphCompleteReason {
 
 // ── Event Bus types ──
 
+/// Token buckets reported for one model step (Claude stream-json usage shape).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct StepUsage {
+    pub input_tokens: u64,
+    pub output_tokens: u64,
+    pub cache_read_tokens: u64,
+    pub cache_write_tokens: u64,
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(tag = "type", rename_all = "snake_case")]
 pub enum BusEvent {
@@ -1299,6 +1308,32 @@ pub enum BusEvent {
         text: String,
         #[serde(skip_serializing_if = "Option::is_none")]
         parent_tool_use_id: Option<String>,
+    },
+    /// One model step started (Claude stream event `message_start`).
+    StepStart {
+        run_id: String,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        turn_index: Option<u32>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        step_index: Option<u32>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        parent_tool_use_id: Option<String>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        message_id: Option<String>,
+    },
+    /// One model step closed (Claude stream event `message_delta` / `message_stop` / `result`).
+    StepEnd {
+        run_id: String,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        turn_index: Option<u32>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        step_index: Option<u32>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        parent_tool_use_id: Option<String>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        usage: Option<StepUsage>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        stop_reason: Option<String>,
     },
     MessageComplete {
         run_id: String,
@@ -1394,6 +1429,12 @@ pub enum BusEvent {
         /// 1-hour ephemeral cache creation tokens.
         #[serde(default, skip_serializing_if = "Option::is_none")]
         cache_creation_1h: Option<u64>,
+        /// Context window reported alongside usage (Codex modelContextWindow).
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        context_window: Option<u64>,
+        /// Last-request prompt pressure (Codex `last.inputTokens`); Claude uses StepEnd usage.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        pressure_tokens: Option<u64>,
     },
     Raw {
         run_id: String,

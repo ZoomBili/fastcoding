@@ -7,6 +7,7 @@
 //! that previously caused race conditions.
 
 use crate::agent::adapter::ActorSessionMap;
+use crate::agent::auto_compact::AutoCompactTracker;
 use crate::agent::claude_protocol::{validate_bus_event, ProtocolState};
 use crate::agent::codex_appserver::CodexAppServer;
 use crate::agent::notify::notify_if_background;
@@ -34,6 +35,9 @@ use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
 use tokio::process::{Child, ChildStderr, ChildStdin, ChildStdout};
 use tokio::sync::{mpsc, oneshot};
 use tokio_util::sync::CancellationToken;
+
+/// Watchdog for an in-flight auto-compaction command before the queue is released.
+const AUTO_COMPACT_TIMEOUT: Duration = Duration::from_secs(600);
 
 /// Strip ANSI/CSI escape sequences (e.g. `\x1b[31m`) so colored CLI stderr renders cleanly.
 fn strip_ansi(s: &str) -> String {
@@ -281,6 +285,11 @@ struct SessionActor {
     queued_internal: VecDeque<InternalJob>,
     /// Next turn index (all user messages including slash). Starts from resume baseline.
     next_turn_index: u32,
+    /// Per-turn index of the latest main-session StepStart (injected into step events).
+    active_step_index: u32,
+    /// dsh-style auto-compaction pressure tracker + in-flight guard.
+    auto_compact: AutoCompactTracker,
+    auto_compact_started_at: Option<Instant>,
     /// Next auto_ctx_id (Normal user messages only). Starts from resume baseline.
     next_auto_ctx_id: u32,
     /// Monotonically increasing turn seq for ordering.
@@ -382,6 +391,9 @@ pub fn spawn_actor(
         queued_user: VecDeque::new(),
         queued_internal: VecDeque::new(),
         next_turn_index: initial_turn_index,
+        active_step_index: 0,
+        auto_compact: AutoCompactTracker::new(),
+        auto_compact_started_at: None,
         next_auto_ctx_id: initial_auto_ctx_id,
         next_turn_seq: 0,
         last_auto_context_for: None,
@@ -682,6 +694,10 @@ impl SessionActor {
         if self.codex.is_some() && !self.codex_ready {
             return;
         }
+        // Auto-compaction pre-step: keep the queued turn held until the compaction finishes.
+        if self.auto_compact.is_in_flight() {
+            return;
+        }
         // NOTE: never hold dispatch on `pending_permission_override`. Claude Code emits
         // `system/init` only after it receives the first user turn, so waiting for
         // session_init before sending that turn deadlocks startup (the CLI stays silent and
@@ -703,6 +719,13 @@ impl SessionActor {
 
         // Try user queue first (unless barrier blocks). Ralph yields to user messages.
         if self.must_run_internal_for_turn.is_none() {
+            let next_is_normal = self
+                .queued_user
+                .front()
+                .is_some_and(|t| matches!(t.kind, UserTurnKind::Normal { .. }));
+            if next_is_normal && self.try_start_auto_compaction().await {
+                return;
+            }
             if let Some(ticket) = self.queued_user.pop_front() {
                 // Pause Ralph if it's active
                 if let Some(ref mut ralph) = self.ralph_loop {
@@ -732,6 +755,9 @@ impl SessionActor {
             match ralph.phase {
                 RalphPhase::Running => {
                     let prompt = ralph.prompt.clone();
+                    if self.try_start_auto_compaction().await {
+                        return;
+                    }
                     self.start_ralph_turn(prompt).await;
                     return;
                 }
@@ -741,6 +767,9 @@ impl SessionActor {
                             // Backoff expired — transition to Running and dispatch
                             self.ralph_loop.as_mut().unwrap().phase = RalphPhase::Running;
                             self.ralph_loop.as_mut().unwrap().retry_after = None;
+                            if self.try_start_auto_compaction().await {
+                                return;
+                            }
                             let prompt = self.ralph_loop.as_ref().unwrap().prompt.clone();
                             self.start_ralph_turn(prompt).await;
                             return;
@@ -759,6 +788,7 @@ impl SessionActor {
 
     /// Start a user turn: write to stdin, emit events, set active_turn.
     async fn start_user_turn(&mut self, ticket: UserTurnTicket) {
+        self.active_step_index = 0;
         log::debug!(
             "[turn] start_user: turn_index={}, kind={:?}, seq={}",
             ticket.turn_index,
@@ -875,6 +905,94 @@ impl SessionActor {
         self.try_dispatch().await;
     }
 
+    /// dsh-style pre-step auto-compaction: when the next queued request would
+    /// exceed the pressure policy, ask the CLI's own compaction command to run
+    /// first (hidden from the user, no synthetic UserMessage). One attempt per
+    /// measured pressure generation; completion releases the queue.
+    async fn try_start_auto_compaction(&mut self) -> bool {
+        if self.auto_compact.is_in_flight() {
+            return false;
+        }
+        let Some(spec) = self.auto_compact.pending_spec() else {
+            return false;
+        };
+        let pressure = self.auto_compact.pressure_tokens();
+        let is_codex = self.codex.is_some();
+        self.auto_compact.mark_started();
+
+        let result: Result<(), String> = if is_codex {
+            let request_id = format!("ocv_auto_compact_{}", uuid::Uuid::new_v4());
+            let lines = match self.codex.as_mut() {
+                Some(codex) => codex.frame_compact(&request_id),
+                None => Vec::new(),
+            };
+            if lines.is_empty() {
+                Err("codex thread not ready".to_string())
+            } else {
+                let mut write_err = None;
+                for line in &lines {
+                    if let Err(e) = self.write_json_line(line, "codex auto-compact").await {
+                        write_err = Some(e);
+                        break;
+                    }
+                }
+                match write_err {
+                    Some(e) => Err(e),
+                    None => Ok(()),
+                }
+            }
+        } else {
+            self.protocol
+                .set_pending_slash_command(Some("/compact".to_string()));
+            match self.write_user_to_stdin("/compact", &[], &[]).await {
+                Ok(_) => Ok(()),
+                Err(e) => Err(e),
+            }
+        };
+
+        match result {
+            Ok(()) => {
+                self.auto_compact_started_at = Some(Instant::now());
+                log::info!(
+                    "[auto-compact] triggered run_id={} agent={} pressure={} threshold={} retain={} window={} reserved_output={} headroom={}",
+                    self.run_id,
+                    if is_codex { "codex" } else { "claude" },
+                    pressure,
+                    spec.threshold_tokens,
+                    spec.retain_tokens,
+                    spec.context_window,
+                    spec.reserved_output_tokens,
+                    spec.headroom_tokens
+                );
+                true
+            }
+            Err(e) => {
+                self.auto_compact.mark_start_failed();
+                self.protocol.set_pending_slash_command(None);
+                log::warn!(
+                    "[auto-compact] failed to start run_id={}: {}",
+                    self.run_id,
+                    e
+                );
+                false
+            }
+        }
+    }
+
+    fn finish_auto_compaction(&mut self, reason: &str) {
+        if !self.auto_compact.is_in_flight() {
+            return;
+        }
+        self.auto_compact.finish();
+        self.auto_compact_started_at = None;
+        self.protocol.set_pending_slash_command(None);
+        log::info!(
+            "[auto-compact] completed run_id={} reason={}",
+            self.run_id,
+            reason
+        );
+    }
+
     /// Called when a user turn reaches idle — enqueue auto-context if applicable. (HC #24)
     /// NOTE: Auto-context is currently disabled because /context hangs CLI
     /// with certain API proxies, causing process kills and SESSION ISSUE errors.
@@ -919,6 +1037,7 @@ impl SessionActor {
 
     /// Start a Ralph loop turn: write prompt to stdin, set active_turn with TurnOrigin::Ralph.
     async fn start_ralph_turn(&mut self, prompt: String) {
+        self.active_step_index = 0;
         let turn_index = self.next_turn_index;
         self.next_turn_index += 1;
         // Ralph turns don't allocate auto_ctx_id (no auto-context)
@@ -1168,6 +1287,22 @@ impl SessionActor {
                     "[turn] quarantine: interrupt sent, deadline set for run_id={}",
                     self.run_id
                 );
+            }
+            return;
+        }
+
+        if self.auto_compact.is_in_flight() && self.active_turn.is_none() {
+            if self
+                .auto_compact_started_at
+                .is_some_and(|started| started.elapsed() >= AUTO_COMPACT_TIMEOUT)
+            {
+                log::warn!(
+                    "[auto-compact] watchdog timeout after {}s run_id={}",
+                    AUTO_COMPACT_TIMEOUT.as_secs(),
+                    self.run_id
+                );
+                self.finish_auto_compaction("watchdog timeout");
+                self.try_dispatch().await;
             }
             return;
         }
@@ -1842,7 +1977,25 @@ impl SessionActor {
         // back to the waiting control caller — mirrors the Claude control_response path.
         if let Some((rid, resp)) = parsed.control_response {
             log::debug!("[codex] control_response for req_id={}", rid);
-            if let Some(tx) = self.control_waiters.remove(&rid) {
+            if rid.starts_with("ocv_auto_compact_") {
+                // Success ack for thread/compact/start is `{}`; completion arrives
+                // separately via the contextCompaction item. A non-empty reply is an error.
+                let failed = match resp.as_object() {
+                    Some(obj) => !obj.is_empty(),
+                    None => !resp.is_null(),
+                };
+                if failed {
+                    log::warn!(
+                        "[auto-compact] codex compact request failed run_id={}: {}",
+                        self.run_id,
+                        resp
+                    );
+                    self.finish_auto_compaction("codex compact request error");
+                    if self.active_turn.is_none() {
+                        self.try_dispatch().await;
+                    }
+                }
+            } else if let Some(tx) = self.control_waiters.remove(&rid) {
                 let _ = tx.send(resp);
             }
         }
@@ -1886,6 +2039,7 @@ impl SessionActor {
                 );
                 continue;
             }
+            self.auto_compact.observe_event(event);
             self.persist_and_emit(event);
         }
 
@@ -1914,14 +2068,27 @@ impl SessionActor {
                 LifecycleSignal::TurnCompleted => {
                     self.emit_state("idle", Some(0), None, true);
                     self.persist_idle_running(RunStatus::Idle);
+                    if self.auto_compact.is_in_flight() && self.active_turn.is_none() {
+                        self.finish_auto_compaction("codex compaction lifecycle completed");
+                    }
                     self.end_turn_and_dispatch().await;
                 }
                 LifecycleSignal::TurnFailed(err) => {
                     // Codex turn failure keeps the session alive (input box returns).
                     self.emit_state("idle", None, err, true);
                     self.persist_idle_running(RunStatus::Idle);
+                    if self.auto_compact.is_in_flight() && self.active_turn.is_none() {
+                        self.finish_auto_compaction("codex compaction lifecycle failed");
+                    }
                     self.end_turn_and_dispatch().await;
                 }
+            }
+        }
+
+        if parsed.compact_completed && self.auto_compact.is_in_flight() {
+            self.finish_auto_compaction("codex context compaction completed");
+            if self.active_turn.is_none() {
+                self.try_dispatch().await;
             }
         }
     }
@@ -2004,6 +2171,7 @@ impl SessionActor {
                     self.protocol.stats.invalid_tool_count += 1;
                     continue;
                 }
+                self.auto_compact.observe_event(event);
                 if let BusEvent::RunState { state, .. } = event {
                     // HC #17: Only lift on turn-boundary states
                     if state == "idle" || state == "failed" {
@@ -2056,6 +2224,7 @@ impl SessionActor {
                 self.protocol.stats.invalid_tool_count += 1;
                 continue;
             }
+            self.auto_compact.observe_event(&event);
 
             // Step 4a: Internal turn routing
             if self.is_internal_turn() {
@@ -2176,6 +2345,24 @@ impl SessionActor {
                         }
                     }
 
+                    // Hidden auto-compaction runs without an active user turn; its
+                    // result/idle releases the held dispatch queue.
+                    if self.auto_compact.is_in_flight()
+                        && self.active_turn.is_none()
+                        && (emit_state == "idle" || emit_state == "failed")
+                    {
+                        if let Some(err) = emit_error.as_deref() {
+                            log::warn!(
+                                "[auto-compact] run_id={} ended with error: {}",
+                                self.run_id,
+                                err
+                            );
+                        }
+                        self.finish_auto_compaction("claude compact result");
+                        self.try_dispatch().await;
+                        continue;
+                    }
+
                     // Turn completion: idle or failed → on_user_turn_finished + ralph + end turn
                     if (emit_state == "idle" || emit_state == "failed")
                         && self.active_turn.is_some()
@@ -2247,26 +2434,74 @@ impl SessionActor {
                     }
                 }
                 _ => {
-                    // Inject backend-authoritative turn_index into UsageUpdate for user turns
-                    if let BusEvent::UsageUpdate { .. } = &event {
-                        if let Some(ref turn) = self.active_turn {
-                            let mut enriched = event.clone();
-                            if let BusEvent::UsageUpdate {
-                                ref mut turn_index, ..
-                            } = enriched
+                    // Inject backend-authoritative turn_index (and per-turn step_index
+                    // for step events) into A-class events while a turn is active.
+                    match &event {
+                        BusEvent::UsageUpdate { .. } => {
+                            if let Some(cur_turn) = self.active_turn.as_ref().map(|t| t.turn_index)
                             {
-                                *turn_index = Some(turn.turn_index);
-                                log::debug!(
-                                    "[turn] usage_update injected turn_index={}",
-                                    turn.turn_index
-                                );
+                                let mut enriched = event.clone();
+                                if let BusEvent::UsageUpdate {
+                                    ref mut turn_index, ..
+                                } = enriched
+                                {
+                                    *turn_index = Some(cur_turn);
+                                    log::debug!(
+                                        "[turn] usage_update injected turn_index={}",
+                                        cur_turn
+                                    );
+                                }
+                                self.persist_and_emit(&enriched);
+                            } else {
+                                self.persist_and_emit(&event);
                             }
-                            self.persist_and_emit(&enriched);
-                        } else {
-                            self.persist_and_emit(&event);
                         }
-                    } else {
-                        self.persist_and_emit(&event);
+                        BusEvent::StepStart {
+                            parent_tool_use_id: None,
+                            ..
+                        } => {
+                            if let Some(cur_turn) = self.active_turn.as_ref().map(|t| t.turn_index)
+                            {
+                                self.active_step_index += 1;
+                                let cur_step = self.active_step_index;
+                                let mut enriched = event.clone();
+                                if let BusEvent::StepStart {
+                                    ref mut turn_index,
+                                    ref mut step_index,
+                                    ..
+                                } = enriched
+                                {
+                                    *turn_index = Some(cur_turn);
+                                    *step_index = Some(cur_step);
+                                }
+                                self.persist_and_emit(&enriched);
+                            } else {
+                                self.persist_and_emit(&event);
+                            }
+                        }
+                        BusEvent::StepEnd {
+                            parent_tool_use_id: None,
+                            ..
+                        } => {
+                            if let Some(cur_turn) = self.active_turn.as_ref().map(|t| t.turn_index)
+                            {
+                                let cur_step = self.active_step_index.max(1);
+                                let mut enriched = event.clone();
+                                if let BusEvent::StepEnd {
+                                    ref mut turn_index,
+                                    ref mut step_index,
+                                    ..
+                                } = enriched
+                                {
+                                    *turn_index = Some(cur_turn);
+                                    *step_index = Some(cur_step);
+                                }
+                                self.persist_and_emit(&enriched);
+                            } else {
+                                self.persist_and_emit(&event);
+                            }
+                        }
+                        _ => self.persist_and_emit(&event),
                     }
                 }
             }

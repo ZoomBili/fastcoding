@@ -6652,3 +6652,58 @@ describe("SessionStart sessionTitle auto-naming", () => {
     expect(api.renameRun).not.toHaveBeenCalled();
   });
 });
+
+describe("session stats fold integration", () => {
+  let store: SessionStore;
+  let warnSpy: ReturnType<typeof vi.spyOn>;
+
+  beforeEach(() => {
+    store = new SessionStore();
+    warnSpy = vi.spyOn(console, "warn").mockImplementation(() => {});
+  });
+
+  afterEach(() => {
+    warnSpy.mockRestore();
+  });
+
+  it("folds step events into store.stats and resets on reset()", () => {
+    store.run = makeRun("run-stats");
+    store.phase = "running";
+    const events: BusEvent[] = [
+      {
+        type: "step_start",
+        run_id: "run-stats",
+        turn_index: 1,
+        step_index: 1,
+        ts: "2026-01-01T00:00:00.000Z",
+      } as BusEvent,
+      {
+        type: "message_delta",
+        run_id: "run-stats",
+        text: "x",
+        ts: "2026-01-01T00:00:00.100Z",
+      } as BusEvent,
+      {
+        type: "step_end",
+        run_id: "run-stats",
+        turn_index: 1,
+        step_index: 1,
+        ts: "2026-01-01T00:00:00.500Z",
+        usage: {
+          input_tokens: 10,
+          output_tokens: 5,
+          cache_read_tokens: 0,
+          cache_write_tokens: 0,
+        },
+      } as BusEvent,
+    ];
+    store.applyEventBatch(events);
+    expect(store.stats.stats.steps).toBe(1);
+    expect(store.stats.stats.turns).toBe(1);
+    expect(store.stats.tokenUsage.totals.outputTokens).toBe(5);
+
+    store.reset();
+    expect(store.stats.stats.steps).toBe(0);
+    expect(store.stats.tokenUsage.totals.outputTokens).toBe(0);
+  });
+});

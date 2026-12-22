@@ -4,9 +4,54 @@
 //! Encapsulates all accumulator state (tool tracking, JSON accumulation)
 //! so callers only need `ProtocolState::new()` + `state.map_event(...)`.
 
-use crate::models::BusEvent;
+use crate::models::{BusEvent, StepUsage};
 use serde_json::Value;
 use std::collections::HashMap;
+
+/// Accumulated provider usage for one open step, merged from
+/// `message_start` (input/cache buckets) and `message_delta` (output/final).
+struct OpenStep {
+    usage: Option<StepUsage>,
+}
+
+/// Merge present usage keys from `usage` into `target`, leaving absent keys
+/// untouched so `message_start` input/cache survives a `message_delta` that
+/// only reports output_tokens (and vice versa).
+fn merge_step_usage(target: &mut Option<StepUsage>, usage: &Value) {
+    let Some(obj) = usage.as_object() else {
+        return;
+    };
+    const KEYS: [&str; 4] = [
+        "input_tokens",
+        "output_tokens",
+        "cache_read_input_tokens",
+        "cache_creation_input_tokens",
+    ];
+    if !KEYS.iter().any(|k| obj.contains_key(*k)) {
+        return;
+    }
+    let entry = target.get_or_insert(StepUsage {
+        input_tokens: 0,
+        output_tokens: 0,
+        cache_read_tokens: 0,
+        cache_write_tokens: 0,
+    });
+    if let Some(v) = obj.get("input_tokens").and_then(|v| v.as_u64()) {
+        entry.input_tokens = v;
+    }
+    if let Some(v) = obj.get("output_tokens").and_then(|v| v.as_u64()) {
+        entry.output_tokens = v;
+    }
+    if let Some(v) = obj.get("cache_read_input_tokens").and_then(|v| v.as_u64()) {
+        entry.cache_read_tokens = v;
+    }
+    if let Some(v) = obj
+        .get("cache_creation_input_tokens")
+        .and_then(|v| v.as_u64())
+    {
+        entry.cache_write_tokens = v;
+    }
+}
 
 /// Extract a string field from a JSON Value, returning "" if missing/non-string.
 #[inline]
@@ -130,6 +175,8 @@ pub struct ProtocolState {
     /// If CLI doesn't emit `<local-command-stdout>` (cf6 bug), a friendly hint
     /// is emitted as CommandOutput on `result`.
     pending_slash_command: Option<String>,
+    /// Open model steps keyed by parent_tool_use_id (None = main session).
+    pending_steps: HashMap<Option<String>, OpenStep>,
     /// Parsing statistics — accumulated per-session, never reset.
     pub stats: ParserStats,
     /// Log the first stream_event unwrap only (avoid log spam).
@@ -178,6 +225,7 @@ impl ProtocolState {
             is_resume,
             seen_first_init: false,
             pending_slash_command: None,
+            pending_steps: HashMap::new(),
             stats: ParserStats::default(),
             seen_stream_event_envelope: false,
             #[cfg(test)]
@@ -738,8 +786,56 @@ impl ProtocolState {
                 // The full input will come with the `assistant` message, so no action needed here
             }
 
+            "message_start" => {
+                let message = raw.get("message").unwrap_or(raw);
+                let message_id = message.get("id").and_then(|v| v.as_str()).map(String::from);
+                let mut usage = None;
+                if let Some(u) = message.get("usage") {
+                    merge_step_usage(&mut usage, u);
+                }
+                self.pending_steps
+                    .insert(parent_tool_use_id.clone(), OpenStep { usage });
+                events.push(BusEvent::StepStart {
+                    run_id: run_id.to_string(),
+                    turn_index: None,
+                    step_index: None,
+                    parent_tool_use_id: parent_tool_use_id.clone(),
+                    message_id,
+                });
+            }
+
+            "message_delta" => {
+                if let Some(mut step) = self.pending_steps.remove(&parent_tool_use_id) {
+                    if let Some(u) = raw.get("usage") {
+                        merge_step_usage(&mut step.usage, u);
+                    }
+                    let stop_reason = raw
+                        .get("delta")
+                        .and_then(|d| d.get("stop_reason"))
+                        .and_then(|v| v.as_str())
+                        .map(String::from);
+                    events.push(BusEvent::StepEnd {
+                        run_id: run_id.to_string(),
+                        turn_index: None,
+                        step_index: None,
+                        parent_tool_use_id: parent_tool_use_id.clone(),
+                        usage: step.usage,
+                        stop_reason,
+                    });
+                }
+            }
+
             "message_stop" => {
-                // No-op: wait for the full `assistant` message
+                if let Some(step) = self.pending_steps.remove(&parent_tool_use_id) {
+                    events.push(BusEvent::StepEnd {
+                        run_id: run_id.to_string(),
+                        turn_index: None,
+                        step_index: None,
+                        parent_tool_use_id: parent_tool_use_id.clone(),
+                        usage: step.usage,
+                        stop_reason: None,
+                    });
+                }
             }
 
             // ── complete assistant message ──
@@ -974,6 +1070,19 @@ impl ProtocolState {
             "result" => {
                 let subtype = str_field(raw, "subtype");
 
+                // A step interrupted before message_delta/message_stop still closes
+                // (counted as a step, without extra provider usage).
+                for (parent, step) in self.pending_steps.drain() {
+                    events.push(BusEvent::StepEnd {
+                        run_id: run_id.to_string(),
+                        turn_index: None,
+                        step_index: None,
+                        parent_tool_use_id: parent,
+                        usage: step.usage,
+                        stop_reason: None,
+                    });
+                }
+
                 // Extract usage
                 if let Some(usage) = raw.get("usage") {
                     let input_tokens = usage
@@ -1126,6 +1235,8 @@ impl ProtocolState {
                         web_fetch_requests,
                         cache_creation_5m,
                         cache_creation_1h,
+                        context_window: None,
+                        pressure_tokens: None,
                     });
 
                     // Hint: if CLI didn't emit <local-command-stdout> for a pending
@@ -2340,7 +2451,163 @@ mod tests {
         let mut ps = ProtocolState::new(false);
         let raw = json!({"type": "message_stop"});
         let events = ps.map_event(RUN, &raw);
-        assert!(events.is_empty(), "message_stop is a no-op");
+        assert!(
+            events.is_empty(),
+            "message_stop is a no-op without an open step"
+        );
+    }
+
+    #[test]
+    fn test_step_start_and_end_merge_usage() {
+        let mut ps = ProtocolState::new(false);
+        let start = json!({
+            "type": "message_start",
+            "message": {
+                "id": "msg_1",
+                "usage": {
+                    "input_tokens": 100,
+                    "output_tokens": 0,
+                    "cache_read_input_tokens": 50,
+                    "cache_creation_input_tokens": 0
+                }
+            }
+        });
+        let events = ps.map_event(RUN, &start);
+        assert_eq!(events.len(), 1);
+        match &events[0] {
+            BusEvent::StepStart { message_id, .. } => {
+                assert_eq!(message_id.as_deref(), Some("msg_1"))
+            }
+            other => panic!("expected StepStart, got {:?}", other),
+        }
+
+        let delta = json!({
+            "type": "message_delta",
+            "delta": {"stop_reason": "tool_use"},
+            "usage": {"output_tokens": 20}
+        });
+        let events = ps.map_event(RUN, &delta);
+        assert_eq!(events.len(), 1);
+        match &events[0] {
+            BusEvent::StepEnd {
+                usage, stop_reason, ..
+            } => {
+                assert_eq!(
+                    usage,
+                    &Some(StepUsage {
+                        input_tokens: 100,
+                        output_tokens: 20,
+                        cache_read_tokens: 50,
+                        cache_write_tokens: 0,
+                    })
+                );
+                assert_eq!(stop_reason.as_deref(), Some("tool_use"));
+            }
+            other => panic!("expected StepEnd, got {:?}", other),
+        }
+    }
+
+    #[test]
+    fn test_step_end_fallback_on_message_stop() {
+        let mut ps = ProtocolState::new(false);
+        ps.map_event(
+            RUN,
+            &json!({
+                "type": "message_start",
+                "message": {"id": "msg_2", "usage": {"input_tokens": 7, "cache_read_input_tokens": 3}}
+            }),
+        );
+        let events = ps.map_event(RUN, &json!({"type": "message_stop"}));
+        assert_eq!(events.len(), 1);
+        match &events[0] {
+            BusEvent::StepEnd {
+                usage, stop_reason, ..
+            } => {
+                assert_eq!(
+                    usage,
+                    &Some(StepUsage {
+                        input_tokens: 7,
+                        output_tokens: 0,
+                        cache_read_tokens: 3,
+                        cache_write_tokens: 0,
+                    })
+                );
+                assert_eq!(stop_reason, &None);
+            }
+            other => panic!("expected StepEnd, got {:?}", other),
+        }
+    }
+
+    #[test]
+    fn test_step_end_fallback_on_result_before_usage_update() {
+        let mut ps = ProtocolState::new(false);
+        ps.map_event(
+            RUN,
+            &json!({
+                "type": "message_start",
+                "message": {"id": "msg_3", "usage": {"input_tokens": 11, "output_tokens": 0}}
+            }),
+        );
+        let events = ps.map_event(
+            RUN,
+            &json!({"type": "result", "subtype": "success", "usage": {"input_tokens": 11, "output_tokens": 4}}),
+        );
+        let pos = events
+            .iter()
+            .position(|e| matches!(e, BusEvent::StepEnd { .. }))
+            .expect("synthetic StepEnd");
+        assert!(matches!(events[pos + 1], BusEvent::UsageUpdate { .. }));
+        match &events[pos] {
+            BusEvent::StepEnd { usage, .. } => {
+                assert_eq!(usage.as_ref().map(|u| u.input_tokens), Some(11));
+            }
+            _ => unreachable!(),
+        }
+    }
+
+    #[test]
+    fn test_step_events_track_parent_independently() {
+        let mut ps = ProtocolState::new(false);
+        let start = |id: &str, parent: Option<&str>| {
+            json!({
+                "type": "message_start",
+                "message": {"id": id, "usage": {"input_tokens": 5}},
+                "parent_tool_use_id": parent,
+            })
+        };
+        let delta = |parent: Option<&str>| {
+            json!({
+                "type": "message_delta",
+                "delta": {"stop_reason": "end_turn"},
+                "usage": {"output_tokens": 9},
+                "parent_tool_use_id": parent,
+            })
+        };
+        let main_start = ps.map_event(RUN, &start("m1", None));
+        let sub_start = ps.map_event(RUN, &start("s1", Some("parent-1")));
+        assert!(matches!(
+            &main_start[0],
+            BusEvent::StepStart {
+                parent_tool_use_id: None,
+                ..
+            }
+        ));
+        assert!(matches!(
+            &sub_start[0],
+            BusEvent::StepStart { parent_tool_use_id: Some(p), .. } if p == "parent-1"
+        ));
+        let sub_end = ps.map_event(RUN, &delta(Some("parent-1")));
+        assert!(matches!(
+            &sub_end[0],
+            BusEvent::StepEnd { parent_tool_use_id: Some(p), usage: Some(u), .. }
+                if p == "parent-1" && u.output_tokens == 9
+        ));
+        let main_end = ps.map_event(RUN, &delta(None));
+        assert!(matches!(
+            &main_end[0],
+            BusEvent::StepEnd { parent_tool_use_id: None, usage: Some(u), .. }
+                if u.output_tokens == 9
+        ));
     }
 
     #[test]

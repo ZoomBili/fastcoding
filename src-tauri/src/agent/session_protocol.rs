@@ -106,6 +106,9 @@ pub struct ParsedLine {
     /// where `request_id` is the frontend control request id and `value` is the JSON-RPC
     /// `result` (or `error`). The actor routes it to the matching `control_waiter`.
     pub control_response: Option<(String, Value)>,
+    /// Set when Codex finished a `thread/compact/start` (legacy `thread/compacted`
+    /// or the 0.137+ `contextCompaction` item completed).
+    pub compact_completed: bool,
 }
 
 /// Localizes all wire-format differences between agent transports. The actor calls these at

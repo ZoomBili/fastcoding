@@ -96,7 +96,7 @@ impl BroadcastEmitter {
                 // blocks the agent loop.
                 crate::notifications::on_bus_event(run_id, event);
                 let payload = match serde_json::to_value(event) {
-                    Ok(v) => v,
+                    Ok(v) => with_event_ts(v, &ts),
                     Err(e) => {
                         log::error!("[emitter] serialize bus-event failed: {}", e);
                         return;
@@ -158,11 +158,22 @@ impl BroadcastEmitter {
     }
 }
 
+/// Stamp a live event payload with the same timestamp persisted in events.jsonl,
+/// so live and replayed fold timings agree (list_bus_events re-injects this `ts`).
+fn with_event_ts(mut payload: Value, ts: &str) -> Value {
+    if let Some(obj) = payload.as_object_mut() {
+        obj.insert("ts".to_string(), Value::String(ts.to_string()));
+    }
+    payload
+}
+
 /// Extract event type name for logging
 fn event_type_name(event: &BusEvent) -> &'static str {
     match event {
         BusEvent::SessionInit { .. } => "session_init",
         BusEvent::MessageDelta { .. } => "message_delta",
+        BusEvent::StepStart { .. } => "step_start",
+        BusEvent::StepEnd { .. } => "step_end",
         BusEvent::MessageComplete { .. } => "message_complete",
         BusEvent::UserMessage { .. } => "user_message",
         BusEvent::ToolStart { .. } => "tool_start",
@@ -197,5 +208,54 @@ fn event_type_name(event: &BusEvent) -> &'static str {
         BusEvent::CodexMcpStatus { .. } => "codex_mcp_status",
         BusEvent::CodexTurnDiff { .. } => "codex_turn_diff",
         BusEvent::Raw { .. } => "raw",
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use serde_json::json;
+
+    #[test]
+    fn with_event_ts_stamps_object_payload() {
+        let payload = with_event_ts(
+            json!({"type": "step_start", "run_id": "r"}),
+            "2026-01-01T00:00:00Z",
+        );
+        assert_eq!(
+            payload.get("ts").and_then(|v| v.as_str()),
+            Some("2026-01-01T00:00:00Z")
+        );
+        assert_eq!(
+            payload.get("type").and_then(|v| v.as_str()),
+            Some("step_start")
+        );
+    }
+
+    #[test]
+    fn with_event_ts_leaves_non_object_unchanged() {
+        let payload = with_event_ts(json!("plain"), "2026-01-01T00:00:00Z");
+        assert_eq!(payload, json!("plain"));
+    }
+
+    #[test]
+    fn event_type_name_covers_step_events() {
+        let start = BusEvent::StepStart {
+            run_id: "r".into(),
+            turn_index: None,
+            step_index: None,
+            parent_tool_use_id: None,
+            message_id: None,
+        };
+        let end = BusEvent::StepEnd {
+            run_id: "r".into(),
+            turn_index: None,
+            step_index: None,
+            parent_tool_use_id: None,
+            usage: None,
+            stop_reason: None,
+        };
+        assert_eq!(event_type_name(&start), "step_start");
+        assert_eq!(event_type_name(&end), "step_end");
     }
 }

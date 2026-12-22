@@ -307,6 +307,8 @@ impl TranscriptImporter {
                 web_fetch_requests: None,
                 cache_creation_5m: None,
                 cache_creation_1h: None,
+                context_window: None,
+                pressure_tokens: None,
             })
         } else {
             self.usage_incomplete = true;

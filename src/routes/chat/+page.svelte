@@ -2763,6 +2763,11 @@
   async function handleModelChange(newModel: string) {
     dbg("chat", "model change", { agent: effectiveAgent, from: store.model, to: newModel });
     store.model = newModel;
+    // Keep the in-memory run metadata in sync too: the status bar prefers run.model over the
+    // session's transient model, so leaving it stale would make the selector appear to revert.
+    if (effectiveAgent === "codex" && store.run) {
+      store.run = { ...store.run, model: newModel };
+    }
 
     // Thunk — deferred execution, called explicitly per branch
     const persistRunModel = () =>
@@ -5836,6 +5841,7 @@
           hasStash={!!stashedInput}
           {userHistory}
           runId={store.run?.id ?? ""}
+          sessionStats={store.stats}
           initialDraft={promptDraftsByRun.get(store.run?.id ?? "")}
           onDraftChange={savePromptDraft}
           onRestoreStash={() => {

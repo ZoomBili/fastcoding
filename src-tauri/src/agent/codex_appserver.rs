@@ -743,8 +743,16 @@ impl CodexAppServer {
             }
             "item/completed" => {
                 if let Some(item) = params.get("item") {
+                    if item.get("type").and_then(|v| v.as_str()) == Some("contextCompaction") {
+                        out.compact_completed = true;
+                    }
                     item_completed_events(run_id, item, &mut out.events);
                 }
+            }
+            "thread/compacted" => {
+                // Older app-server versions signal completion with this deprecated
+                // notification; 0.137+ uses the contextCompaction item above.
+                out.compact_completed = true;
             }
             "thread/tokenUsage/updated" => {
                 if let Some(ev) = token_usage_event(run_id, params) {
@@ -1260,7 +1268,8 @@ fn item_completed_events(run_id: &str, item: &Value, out: &mut Vec<BusEvent>) {
 }
 
 fn token_usage_event(run_id: &str, params: &Value) -> Option<BusEvent> {
-    let total = params.get("tokenUsage").and_then(|t| t.get("total"))?;
+    let token_usage = params.get("tokenUsage")?;
+    let total = token_usage.get("total")?;
     let input = total
         .get("inputTokens")
         .and_then(|v| v.as_u64())
@@ -1270,6 +1279,16 @@ fn token_usage_event(run_id: &str, params: &Value) -> Option<BusEvent> {
         .and_then(|v| v.as_u64())
         .unwrap_or(0);
     let cached = total.get("cachedInputTokens").and_then(|v| v.as_u64());
+    // Last-request prompt tokens drive dsh-style auto-compaction pressure; the
+    // modelContextWindow field supplies its denominator.
+    let pressure_tokens = token_usage
+        .get("last")
+        .and_then(|last| last.get("inputTokens"))
+        .and_then(|v| v.as_u64())
+        .filter(|p| *p > 0);
+    let context_window = token_usage
+        .get("modelContextWindow")
+        .and_then(|v| v.as_u64());
     Some(BusEvent::UsageUpdate {
         run_id: run_id.to_string(),
         input_tokens: input,
@@ -1288,6 +1307,8 @@ fn token_usage_event(run_id: &str, params: &Value) -> Option<BusEvent> {
         web_fetch_requests: None,
         cache_creation_5m: None,
         cache_creation_1h: None,
+        context_window,
+        pressure_tokens,
     })
 }
 
@@ -2072,18 +2093,22 @@ mod tests {
         let mut s = ready_server();
         let out = s.parse_line(
             "r",
-            r#"{"method":"thread/tokenUsage/updated","params":{"tokenUsage":{"total":{"inputTokens":100,"outputTokens":20,"cachedInputTokens":80}}}}"#,
+            r#"{"method":"thread/tokenUsage/updated","params":{"tokenUsage":{"total":{"inputTokens":100,"outputTokens":20,"cachedInputTokens":80},"last":{"inputTokens":48,"outputTokens":5},"modelContextWindow":200000}}}"#,
         );
         match &out.events[0] {
             BusEvent::UsageUpdate {
                 input_tokens,
                 output_tokens,
                 cache_read_tokens,
+                context_window,
+                pressure_tokens,
                 ..
             } => {
                 assert_eq!(*input_tokens, 100);
                 assert_eq!(*output_tokens, 20);
                 assert_eq!(*cache_read_tokens, Some(80));
+                assert_eq!(*context_window, Some(200_000));
+                assert_eq!(*pressure_tokens, Some(48));
             }
             e => panic!("expected UsageUpdate, got {e:?}"),
         }
@@ -2596,6 +2621,7 @@ mod tests {
             "r",
             r#"{"method":"item/completed","params":{"item":{"id":"item_1","type":"contextCompaction"}}}"#,
         );
+        assert!(out.compact_completed);
         assert_eq!(out.events.len(), 1);
         match &out.events[0] {
             BusEvent::CommandOutput { content, .. } => {
@@ -2603,6 +2629,9 @@ mod tests {
             }
             e => panic!("expected CommandOutput, got {e:?}"),
         }
+        // Legacy thread/compacted notification also signals completion.
+        let legacy = s.parse_line("r", r#"{"method":"thread/compacted","params":{}}"#);
+        assert!(legacy.compact_completed);
     }
 
     // ── G4: turn-level aggregated diff → CodexTurnDiff (latest supersedes) ────────────────
